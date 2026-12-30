@@ -26,23 +26,20 @@ def chamfer_poly(x: int, y: int, w: int, h: int, c: int) -> list[tuple[int, int]
     ]
 
 
-def build_hud_overlay(card_w: int = 324, card_h: int = 384) -> Image.Image:
+def build_hud_overlay(card_w: int = 324, card_h: int = 420) -> Image.Image:
     overlay = Image.new("RGBA", (card_w, card_h), (0, 0, 0, 0))
-    draw = ImageDraw.Draw(overlay)
 
-    # Outer chamfered panel frame on Midnight Black
-    # Mask exterior border around inner 300x360 viewport
+    # Outer chamfered panel frame on Midnight Black masking inner 300x396 viewport
     outer = Image.new("RGBA", (card_w, card_h), (8, 11, 18, 255))
     mask = Image.new("L", (card_w, card_h), 255)
     m_draw = ImageDraw.Draw(mask)
-    m_draw.polygon(chamfer_poly(12, 12, 300, 360, 10), fill=0)
+    m_draw.polygon(chamfer_poly(12, 12, card_w - 24, card_h - 24, 10), fill=0)
     outer.putalpha(mask)
     overlay = Image.alpha_composite(overlay, outer)
     draw = ImageDraw.Draw(overlay)
 
     # Card border + chamfer corner brackets (#00D9FF & #FFB547)
     draw.polygon(chamfer_poly(0, 0, card_w - 1, card_h - 1, 14), outline=(0, 163, 255, 115), width=1)
-    # Brackets
     cyan = (0, 217, 255, 255)
     gold = (255, 181, 71, 255)
     ln = 16
@@ -52,17 +49,17 @@ def build_hud_overlay(card_w: int = 324, card_h: int = 384) -> Image.Image:
     draw.line([(card_w - 1 - ln, card_h - 1), (card_w - 1, card_h - 1), (card_w - 1, card_h - 1 - ln)], fill=cyan, width=2)
 
     # Bottom subtle scrim for legible JRAM footer inside card
-    scrim = Image.new("RGBA", (300, 68), (0, 0, 0, 0))
+    scrim = Image.new("RGBA", (card_w - 24, 72), (0, 0, 0, 0))
     s_draw = ImageDraw.Draw(scrim)
-    for row in range(68):
-        a = int((row / 67.0) ** 1.6 * 225)
-        s_draw.line([(0, row), (299, row)], fill=(8, 11, 18, a))
-    overlay.alpha_composite(scrim, (12, 304))
+    for row in range(72):
+        a = int((row / 71.0) ** 1.6 * 225)
+        s_draw.line([(0, row), (card_w - 25, row)], fill=(8, 11, 18, a))
+    overlay.alpha_composite(scrim, (12, card_h - 84))
     draw = ImageDraw.Draw(overlay)
 
-    # Top-left BIO.SCAN // LIVE badge
-    badge_pts = chamfer_poly(22, 22, 134, 22, 5)
-    draw.polygon(badge_pts, fill=(8, 11, 18, 220), outline=(0, 217, 255, 175))
+    # Top-left BIO.SCAN // LIVE badge + interactive indicator top-right
+    draw.polygon(chamfer_poly(22, 22, 134, 22, 5), fill=(8, 11, 18, 220), outline=(0, 217, 255, 175))
+    draw.polygon(chamfer_poly(card_w - 88, 22, 66, 22, 5), fill=(8, 11, 18, 220), outline=(255, 181, 71, 175))
 
     try:
         font_bold = ImageFont.truetype("consolab.ttf", 14)
@@ -74,8 +71,9 @@ def build_hud_overlay(card_w: int = 324, card_h: int = 384) -> Image.Image:
         font_sub = font_bold
 
     draw.text((32, 27), "BIO.SCAN // LIVE", fill=(0, 217, 255, 255), font=font_sm)
-    draw.text((26, 332), "JRAM", fill=(232, 237, 245, 255), font=font_bold)
-    draw.text((26, 350), "Creating Beyond Limits.", fill=(255, 181, 71, 255), font=font_sub)
+    draw.text((card_w - 79, 27), "3D WEBGL", fill=(255, 181, 71, 255), font=font_sm)
+    draw.text((26, card_h - 54), "JRAM", fill=(232, 237, 245, 255), font=font_bold)
+    draw.text((26, card_h - 36), "Creating Beyond Limits.", fill=(255, 181, 71, 255), font=font_sub)
 
     return overlay
 
@@ -91,14 +89,16 @@ def main() -> None:
     if not frame_paths:
         raise SystemExit(f"No frames found in {args.frames_dir}")
 
-    hud_overlay = build_hud_overlay(324, 384)
+    card_w, card_h = 324, 420
+    inner_w, inner_h = card_w - 24, card_h - 24
+    hud_overlay = build_hud_overlay(card_w, card_h)
     composed_frames: list[Image.Image] = []
 
     for fp in frame_paths:
         raw = Image.open(fp).convert("RGBA")
-        if raw.size != (300, 360):
-            raw = raw.resize((300, 360), Image.Resampling.LANCZOS)
-        canvas = Image.new("RGBA", (324, 384), (8, 11, 18, 255))
+        if raw.size != (inner_w, inner_h):
+            raw = raw.resize((inner_w, inner_h), Image.Resampling.LANCZOS)
+        canvas = Image.new("RGBA", (card_w, card_h), (8, 11, 18, 255))
         canvas.alpha_composite(raw, (12, 12))
         canvas = Image.alpha_composite(canvas, hud_overlay)
         # Quantize cleanly for crisp dark-mode GIF well under GitHub 5MB limit

@@ -174,7 +174,7 @@ export class HologramEngine {
       uScanY: { value: 1.0 },
       uScanIntensity: { value: 0 },
       uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, 2) },
-      uPointScale: { value: this.embedMode ? 0.52 : 0.95 },
+      uPointScale: { value: this.embedMode ? 0.68 : 1.0 },
       uDistortion: { value: 1.0 },
     };
 
@@ -268,7 +268,7 @@ export class HologramEngine {
     const h = this.container.clientHeight || window.innerHeight;
     this.composer = new EffectComposer(this.renderer);
     this.renderPass = new RenderPass(this.scene, this.camera);
-    this.bloomPass = new UnrealBloomPass(new THREE.Vector2(w, h), 0.22, 0.20, 0.65);
+    this.bloomPass = new UnrealBloomPass(new THREE.Vector2(w, h), 0.30, 0.25, 0.45);
     this.outputPass = new OutputPass();
 
     this.composer.addPass(this.renderPass);

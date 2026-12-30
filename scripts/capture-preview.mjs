@@ -131,7 +131,7 @@ async function main() {
       "--no-default-browser-check",
       `--user-data-dir=${userDataDir}`,
       `--remote-debugging-port=${cdpPort}`,
-      "--window-size=320,380",
+      "--window-size=320,420",
       "about:blank",
     ],
     { stdio: "ignore" }
@@ -145,7 +145,7 @@ async function main() {
     await cdp.send("Runtime.enable");
     await cdp.send("Emulation.setDeviceMetricsOverride", {
       width: 300,
-      height: 360,
+      height: 396,
       deviceScaleFactor: 1,
       mobile: false,
     });

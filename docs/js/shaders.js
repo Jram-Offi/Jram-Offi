@@ -88,20 +88,20 @@ export const HOLOGRAM_VERTEX_SHADER = /* glsl */ `
     // Depth-based atmospheric brightness
     float depthFade = clamp(1.22 - (-mvPosition.z) * 0.12, 0.42, 1.05);
 
-    // Void particles twinkle softly; reconstructed face keeps crisp dark-to-cyan contrast (no whiteout)
-    float voidGlow = 0.24 + 0.26 * (0.5 + 0.5 * sin(uTime * 2.1 * driftSpeed + swirlAngle * 6.0));
-    float faceLum = pow(aProps.x, 1.35) * 0.62;
+    // Void particles twinkle softly; reconstructed face keeps crisp dark-to-cyan contrast
+    float voidGlow = 0.28 + 0.28 * (0.5 + 0.5 * sin(uTime * 2.1 * driftSpeed + swirlAngle * 6.0));
+    float faceLum = pow(aProps.x, 1.10) * 0.96;
     float lum = mix(voidGlow, faceLum, formEase * (1.0 - dissEase * 0.78));
 
     vScanGlow = scanWave * holoAlive;
     vFacing = viewFacing;
     vColorMix = aProps.z;
-    vAlpha = clamp((lum * normalFactor * depthFade) + vScanGlow * 0.22, 0.02, 0.68);
+    vAlpha = clamp((lum * normalFactor * depthFade) + vScanGlow * 0.30, 0.03, 0.85);
 
-    // Point sizing: compact razor-sharp pinpoints so facial features never blur together
-    float baseSize = mix(0.95, aProps.y * 0.95, formEase * (1.0 - dissEase * 0.6));
+    // Point sizing: balanced crisp points so facial features pop without whiteout
+    float baseSize = mix(1.0, aProps.y * 1.10, formEase * (1.0 - dissEase * 0.6));
     float distScale = (285.0 / max(1.0, -mvPosition.z));
-    gl_PointSize = clamp(baseSize * uPointScale * uPixelRatio * distScale * (1.0 + vScanGlow * 0.22) * 0.014, 1.2, 4.6);
+    gl_PointSize = clamp(baseSize * uPointScale * uPixelRatio * distScale * (1.0 + vScanGlow * 0.25) * 0.017, 1.35, 5.8);
     gl_Position = projectionMatrix * mvPosition;
   }
 `;
@@ -117,9 +117,9 @@ export const HOLOGRAM_FRAGMENT_SHADER = /* glsl */ `
     float r2 = dot(uv, uv);
     if (r2 > 1.0) discard;
 
-    // Tight pinpoint core + delicate micro-halo
-    float core = exp(-r2 * 6.2);
-    float halo = pow(1.0 - sqrt(r2), 3.0) * 0.16;
+    // Tight luminous core + controlled micro-halo
+    float core = exp(-r2 * 5.2);
+    float halo = pow(1.0 - sqrt(r2), 2.6) * 0.24;
     float intensity = core + halo;
 
     vec3 electricCyan = vec3(0.0, 0.851, 1.0);    // #00D9FF
