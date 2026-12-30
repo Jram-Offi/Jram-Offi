@@ -61,6 +61,17 @@ function detectImageMime(buf, ext) {
   return mimeByExt[ext] || null;
 }
 
+function resolveImageDataUri(relPath) {
+  if (!relPath) return null;
+  const abs = path.resolve(rootDir, relPath);
+  if (!fs.existsSync(abs)) return null;
+  const ext = path.extname(abs).toLowerCase();
+  const buf = fs.readFileSync(abs);
+  const mime = detectImageMime(buf, ext);
+  if (!mime) return null;
+  return `data:${mime};base64,${buf.toString("base64")}`;
+}
+
 function resolveAvatarDataUri(configuredPath) {
   const candidates = [
     configuredPath,
@@ -71,13 +82,8 @@ function resolveAvatarDataUri(configuredPath) {
   ].filter(Boolean);
 
   for (const rel of candidates) {
-    const abs = path.resolve(rootDir, rel);
-    if (!fs.existsSync(abs)) continue;
-    const ext = path.extname(abs).toLowerCase();
-    const buf = fs.readFileSync(abs);
-    const mime = detectImageMime(buf, ext);
-    if (!mime) continue;
-    return `data:${mime};base64,${buf.toString("base64")}`;
+    const uri = resolveImageDataUri(rel);
+    if (uri) return uri;
   }
   return null;
 }
@@ -373,108 +379,35 @@ function buildVisualMapAnimation(cx, cy, labelY, primary, secondary, textWhite) 
 }
 
 /**
- * Generates the Continuous Scanner + Dot -> Biometric Skeleton -> HD Portrait animation for PROFILE.IMG.
+ * Generates Continuous Laser Scanner + Small Dot -> 3D Point-Cloud Hologram -> HD Portrait animation.
  */
-function buildDotToSkeletonProfile(boxX, boxY, boxW, boxH, primary, secondary, textWhite) {
-  const p = (u, v) => [+(boxX + u * boxW).toFixed(1), +(boxY + v * boxH).toFixed(1)];
-  const poly = (pts) => pts.map(([u, v], i) => `${i === 0 ? "M" : "L"} ${p(u, v).join(" ")}`).join(" ");
-
-  const [dotX, dotY] = p(0.46, 0.48); // Upper chest / clavicle core seed dot
-
-  // Layer A: Core structural skeleton (spine, clavicle, arm bones, rib vectors)
-  const bonePaths = [
-    poly([[0.45, 0.39], [0.46, 0.48], [0.46, 0.72], [0.45, 0.94]]), // Spine axis
-    poly([[0.20, 0.52], [0.46, 0.47], [0.78, 0.50]]), // Clavicle / Shoulders
-    poly([[0.20, 0.52], [0.11, 0.77], [0.29, 0.78], [0.37, 0.74]]), // Left arm -> mic hand
-    poly([[0.78, 0.50], [0.89, 0.76], [0.61, 0.85], [0.47, 0.84]]), // Right arm -> lower mic hand
-    poly([[0.34, 0.54], [0.46, 0.56], [0.58, 0.54]]), // Rib 1
-    poly([[0.36, 0.62], [0.46, 0.64], [0.56, 0.62]]), // Rib 2
-    poly([[0.38, 0.70], [0.46, 0.72], [0.54, 0.70]]), // Rib 3
-    poly([[0.45, 0.39], [0.43, 0.24], [0.43, 0.17]]), // Cranial axis
-  ];
-
-  // Layer B: Facial biometric wireframe, silhouette & microphone wireframe
-  const meshPaths = [
-    // Face & jawline contour
-    poly([[0.43, 0.19], [0.33, 0.23], [0.32, 0.31], [0.40, 0.40], [0.51, 0.36], [0.56, 0.27], [0.51, 0.21], [0.43, 0.19]]),
-    // Facial triangulation mesh (brows, eyes, nose, mouth, cheeks)
-    poly([[0.325, 0.242], [0.372, 0.238], [0.388, 0.245], [0.405, 0.236], [0.465, 0.233]]),
-    poly([[0.33, 0.262], [0.365, 0.262], [0.365, 0.305], [0.395, 0.314], [0.435, 0.258], [0.405, 0.258]]),
-    poly([[0.32, 0.31], [0.365, 0.305], [0.365, 0.344], [0.43, 0.341], [0.51, 0.36]]),
-    poly([[0.365, 0.344], [0.40, 0.40], [0.43, 0.341], [0.395, 0.314], [0.388, 0.245]]),
-    poly([[0.345, 0.262], [0.32, 0.31], [0.40, 0.40]]),
-    poly([[0.435, 0.258], [0.51, 0.36], [0.56, 0.27], [0.465, 0.233]]),
-    // Curly hair outer wireframe
-    poly([[0.30, 0.29], [0.28, 0.20], [0.36, 0.13], [0.48, 0.11], [0.59, 0.16], [0.62, 0.24], [0.58, 0.33]]),
-    // Blazer shoulders, sleeves & lapels
-    poly([[0.37, 0.44], [0.17, 0.50], [0.10, 0.72], [0.12, 0.88], [0.24, 0.94]]),
-    poly([[0.55, 0.40], [0.81, 0.49], [0.90, 0.73], [0.93, 0.86], [0.84, 0.94]]),
-    poly([[0.38, 0.42], [0.37, 0.60], [0.45, 0.71]]),
-    poly([[0.55, 0.40], [0.56, 0.57], [0.48, 0.71]]),
-    // Microphone handle wireframe
-    poly([[0.435, 0.78], [0.435, 0.88]]),
-  ];
-
-  // Key skeletal & biometric joint vertices
-  const jointCoords = [
-    [0.46, 0.47, 3.8, secondary], // Core chest
-    [0.44, 0.39, 3.0, primary],   // Neck base
-    [0.20, 0.52, 3.4, secondary], // Left shoulder
-    [0.78, 0.50, 3.4, secondary], // Right shoulder
-    [0.11, 0.77, 3.2, primary],   // Left elbow
-    [0.89, 0.76, 3.2, primary],   // Right elbow
-    [0.29, 0.78, 3.0, secondary], // Left wrist
-    [0.61, 0.85, 3.0, secondary], // Right wrist
-    [0.345, 0.262, 2.5, textWhite], // Left eye
-    [0.435, 0.258, 2.5, textWhite], // Right eye
-    [0.365, 0.305, 2.4, secondary], // Nose tip
-    [0.40, 0.40, 2.6, primary],   // Chin
-    [0.56, 0.27, 2.5, primary],   // Ear
-    [0.435, 0.75, 3.2, secondary], // Mic core
-  ];
-
-  const [micX, micY] = p(0.435, 0.75);
+function buildHoloPortraitProfile(boxX, boxY, boxW, boxH, holoDataUri, primary, secondary) {
+  const dotX = +(boxX + boxW * 0.46).toFixed(1);
+  const dotY = +(boxY + boxH * 0.36).toFixed(1);
 
   const css = `
       @keyframes coreDot {
-        0%, 10% { opacity: 1; transform: scale(1); }
-        16%, 90% { opacity: 0.25; transform: scale(0.75); }
+        0%, 9% { opacity: 1; transform: scale(1); }
+        16%, 90% { opacity: 0; transform: scale(0.4); }
         96%, 100% { opacity: 1; transform: scale(1); }
       }
       @keyframes corePing {
         0% { transform: scale(1); opacity: 0.95; }
-        14% { transform: scale(12); opacity: 0; }
-        14.1%, 90% { transform: scale(1); opacity: 0; }
-        95% { transform: scale(7); opacity: 0.5; }
+        14% { transform: scale(14); opacity: 0; }
+        14.1%, 91% { transform: scale(1); opacity: 0; }
+        96% { transform: scale(7); opacity: 0.45; }
         100% { transform: scale(1); opacity: 0; }
       }
-      @keyframes skelBox {
-        0%, 4% { opacity: 0; transform: scale(0.02); }
-        11% { opacity: 1; transform: scale(1); }
-        38% { opacity: 1; transform: scale(1); }
-        46%, 84% { opacity: 0; transform: scale(1); }
-        89% { opacity: 1; transform: scale(1); }
-        95% { opacity: 1; transform: scale(1); }
-        100% { opacity: 0; transform: scale(0.02); }
-      }
-      @keyframes drawBone {
-        0%, 7% { stroke-dashoffset: 100; }
-        18%, 92% { stroke-dashoffset: 0; }
-        99%, 100% { stroke-dashoffset: 100; }
-      }
-      @keyframes drawMesh {
-        0%, 14% { stroke-dashoffset: 100; opacity: 0.25; }
-        28%, 91% { stroke-dashoffset: 0; opacity: 0.95; }
-        99%, 100% { stroke-dashoffset: 100; opacity: 0; }
-      }
-      @keyframes nodePop {
-        0%, 11% { opacity: 0; transform: scale(0.2); }
-        18%, 92% { opacity: 1; transform: scale(1); }
-        98%, 100% { opacity: 0; transform: scale(0.2); }
+      @keyframes holoReveal {
+        0%, 5% { opacity: 0; transform: scale(0.02); }
+        15%, 44% { opacity: 1; transform: scale(1); }
+        54%, 84% { opacity: 0; transform: scale(1); }
+        90%, 93% { opacity: 1; transform: scale(1); }
+        99%, 100% { opacity: 0; transform: scale(0.02); }
       }
       @keyframes hdReveal {
-        0%, 38% { opacity: 0; }
-        47%, 84% { opacity: 1; }
+        0%, 44% { opacity: 0; }
+        54%, 84% { opacity: 1; }
         90%, 100% { opacity: 0; }
       }
       @keyframes scanBeam {
@@ -484,41 +417,17 @@ function buildDotToSkeletonProfile(boxX, boxY, boxW, boxH, primary, secondary, t
       }
       .core-dot { transform-box: fill-box; transform-origin: center; animation: coreDot 14s ease-in-out infinite; }
       .core-ping { transform-box: fill-box; transform-origin: center; animation: corePing 14s ease-out infinite; }
-      .skel-box { transform-origin: ${dotX}px ${dotY}px; animation: skelBox 14s ease-in-out infinite; }
-      .skel-bone { stroke-dasharray: 100; animation: drawBone 14s ease-in-out infinite; }
-      .skel-mesh { stroke-dasharray: 100; animation: drawMesh 14s ease-in-out infinite; }
-      .skel-node { transform-box: fill-box; transform-origin: center; animation: nodePop 14s ease-out infinite; }
+      .holo-img { transform-origin: ${dotX}px ${dotY}px; animation: holoReveal 14s ease-in-out infinite; }
       .hd-photo { animation: hdReveal 14s ease-in-out infinite; }
-      .scan-bar { animation: scanBeam 3.8s ease-in-out infinite; }
+      .scan-bar { animation: scanBeam 3.6s ease-in-out infinite; }
   `;
 
   const svg = `
     <!-- Initial single core dot + expanding biometric sonar -->
     <circle cx="${dotX}" cy="${dotY}" r="3" fill="none" stroke="${primary}" stroke-width="1.5" class="core-ping" />
     <circle cx="${dotX}" cy="${dotY}" r="4.5" fill="${secondary}" stroke="${primary}" stroke-width="1.5" class="core-dot" />
-
-    <!-- Expanding Skeleton Wireframe (Dot -> Skeleton) -->
-    <g class="skel-box">
-      ${bonePaths
-        .map(
-          (d) =>
-            `<path d="${d}" fill="none" stroke="${primary}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" pathLength="100" class="skel-bone" />`
-        )
-        .join("\n      ")}
-      ${meshPaths
-        .map(
-          (d) =>
-            `<path d="${d}" fill="none" stroke="#38BDF8" stroke-opacity="0.85" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round" pathLength="100" class="skel-mesh" />`
-        )
-        .join("\n      ")}
-      <circle cx="${micX}" cy="${micY}" r="11" fill="none" stroke="${secondary}" stroke-width="1.2" stroke-dasharray="3 2" pathLength="100" class="skel-mesh" />
-      ${jointCoords
-        .map(([u, v, r, col]) => {
-          const [jx, jy] = p(u, v);
-          return `<circle cx="${jx}" cy="${jy}" r="${r}" fill="${col}" stroke="#080B12" stroke-width="0.9" class="skel-node" />`;
-        })
-        .join("\n      ")}
-    </g>
+    <!-- 3D Point-Cloud Hologram Portrait (Dot -> Hologram) -->
+    ${holoDataUri ? `<image href="${holoDataUri}" x="${boxX}" y="${boxY}" width="${boxW}" height="${boxH}" preserveAspectRatio="xMidYMid slice" class="holo-img" />` : ""}
   `;
 
   return { css, svg };
@@ -695,9 +604,10 @@ function generateSvg(config) {
   const vmLabelY = vmY + vmH - 22;
   const visualMapAnim = buildVisualMapAnimation(vmCenterX, vmCenterY, vmLabelY, theme.primary, theme.secondary, theme.text);
 
-  // [01] PROFILE.IMG dot -> skeleton -> HD reveal + continuous scanner
+  // [01] PROFILE.IMG dot -> 3D hologram -> HD reveal + continuous scanner
   const avatarDataUri = resolveAvatarDataUri(config.avatarPath);
-  const profileAnim = buildDotToSkeletonProfile(pBoxX, pBoxY, pBoxW, pBoxH, theme.primary, theme.secondary, theme.text);
+  const holoDataUri = resolveImageDataUri(config.avatarHoloPath || "assets/avatar-holo.png");
+  const profileAnim = buildHoloPortraitProfile(pBoxX, pBoxY, pBoxW, pBoxH, holoDataUri, theme.primary, theme.secondary);
 
   // Row 2: [05] ABOUT.ME & [06] PRINCIPLES
   const row2Y = Math.max(row1Bottom, vmY + vmH) + 16;
