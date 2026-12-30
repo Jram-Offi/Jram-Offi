@@ -1,0 +1,13 @@
+{
+  "name": "jram-holographic-identity",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "reconstruct": "python scripts/reconstruct_face.py",
+    "build:readme": "node scripts/generate-profile.mjs"
+  },
+  "dependencies": {
+    "three": "^0.188.0"
+  }
+}
