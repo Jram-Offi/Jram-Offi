@@ -379,58 +379,17 @@ function buildVisualMapAnimation(cx, cy, labelY, primary, secondary, textWhite) 
 }
 
 /**
- * Generates Continuous Laser Scanner + Small Dot -> 3D Point-Cloud Hologram -> HD Portrait animation.
+ * Generates Continuous Laser Scanner animation over normal HD avatar.jpg in PROFILE.IMG.
  */
-function buildHoloPortraitProfile(boxX, boxY, boxW, boxH, holoDataUri, primary, secondary) {
-  const dotX = +(boxX + boxW * 0.46).toFixed(1);
-  const dotY = +(boxY + boxH * 0.36).toFixed(1);
-
-  const css = `
-      @keyframes coreDot {
-        0%, 9% { opacity: 1; transform: scale(1); }
-        16%, 90% { opacity: 0; transform: scale(0.4); }
-        96%, 100% { opacity: 1; transform: scale(1); }
-      }
-      @keyframes corePing {
-        0% { transform: scale(1); opacity: 0.95; }
-        14% { transform: scale(14); opacity: 0; }
-        14.1%, 91% { transform: scale(1); opacity: 0; }
-        96% { transform: scale(7); opacity: 0.45; }
-        100% { transform: scale(1); opacity: 0; }
-      }
-      @keyframes holoReveal {
-        0%, 5% { opacity: 0; transform: scale(0.02); }
-        15%, 44% { opacity: 1; transform: scale(1); }
-        54%, 84% { opacity: 0; transform: scale(1); }
-        90%, 93% { opacity: 1; transform: scale(1); }
-        99%, 100% { opacity: 0; transform: scale(0.02); }
-      }
-      @keyframes hdReveal {
-        0%, 44% { opacity: 0; }
-        54%, 84% { opacity: 1; }
-        90%, 100% { opacity: 0; }
-      }
+function buildPortraitScannerCss(boxY, boxH) {
+  return `
       @keyframes scanBeam {
-        0% { transform: translateY(${boxY + 2}px); }
-        50% { transform: translateY(${boxY + boxH - 22}px); }
-        100% { transform: translateY(${boxY + 2}px); }
+        0% { transform: translateY(${boxY + 4}px); }
+        50% { transform: translateY(${boxY + boxH - 72}px); }
+        100% { transform: translateY(${boxY + 4}px); }
       }
-      .core-dot { transform-box: fill-box; transform-origin: center; animation: coreDot 14s ease-in-out infinite; }
-      .core-ping { transform-box: fill-box; transform-origin: center; animation: corePing 14s ease-out infinite; }
-      .holo-img { transform-origin: ${dotX}px ${dotY}px; animation: holoReveal 14s ease-in-out infinite; }
-      .hd-photo { animation: hdReveal 14s ease-in-out infinite; }
       .scan-bar { animation: scanBeam 3.6s ease-in-out infinite; }
   `;
-
-  const svg = `
-    <!-- Initial single core dot + expanding biometric sonar -->
-    <circle cx="${dotX}" cy="${dotY}" r="3" fill="none" stroke="${primary}" stroke-width="1.5" class="core-ping" />
-    <circle cx="${dotX}" cy="${dotY}" r="4.5" fill="${secondary}" stroke="${primary}" stroke-width="1.5" class="core-dot" />
-    <!-- 3D Point-Cloud Hologram Portrait (Dot -> Hologram) -->
-    ${holoDataUri ? `<image href="${holoDataUri}" x="${boxX}" y="${boxY}" width="${boxW}" height="${boxH}" preserveAspectRatio="xMidYMid slice" class="holo-img" />` : ""}
-  `;
-
-  return { css, svg };
 }
 
 function renderSocialIcon(kind, cx, cy, primary, secondary) {
@@ -604,10 +563,9 @@ function generateSvg(config) {
   const vmLabelY = vmY + vmH - 22;
   const visualMapAnim = buildVisualMapAnimation(vmCenterX, vmCenterY, vmLabelY, theme.primary, theme.secondary, theme.text);
 
-  // [01] PROFILE.IMG dot -> 3D hologram -> HD reveal + continuous scanner
+  // [01] PROFILE.IMG normal HD avatar + continuous scanner
   const avatarDataUri = resolveAvatarDataUri(config.avatarPath);
-  const holoDataUri = resolveImageDataUri(config.avatarHoloPath || "assets/avatar-holo.png");
-  const profileAnim = buildHoloPortraitProfile(pBoxX, pBoxY, pBoxW, pBoxH, holoDataUri, theme.primary, theme.secondary);
+  const profileScannerCss = buildPortraitScannerCss(pBoxY, pBoxH);
 
   // Row 2: [05] ABOUT.ME & [06] PRINCIPLES
   const row2Y = Math.max(row1Bottom, vmY + vmH) + 16;
@@ -752,7 +710,7 @@ function generateSvg(config) {
       .ring-ccw { transform-origin: ${vmCenterX}px ${vmCenterY}px; animation: spinRev 18s linear infinite; }
       .marquee-left { animation: marqueeLeft 32s linear infinite; }
       .marquee-right { animation: marqueeRight 36s linear infinite; }
-      ${profileAnim.css}
+      ${profileScannerCss}
       ${visualMapAnim.css}
     ]]></style>
   </defs>
@@ -773,15 +731,13 @@ function generateSvg(config) {
   <path d="${chamferPath(navX + navW - 118, navY + 9, 104, 24, 6)}" fill="${theme.secondary}" fill-opacity="0.14" stroke="${theme.secondary}" stroke-opacity="0.65" stroke-width="0.9" />
   <text x="${navX + navW - 66}" y="${navY + 24.5}" text-anchor="middle" fill="${theme.secondary}" font-family="${FONT_MONO}" font-size="10.5" font-weight="700">${escapeXml(config.locationTag)}</text>
 
-  <!-- [01] PROFILE.IMG — Dot -> Biometric Skeleton -> HD Portrait + Continuous Scanner -->
+  <!-- [01] PROFILE.IMG — HD Portrait + Continuous Scanner -->
   <path d="${chamferPath(leftX, row1Y, leftW, pCardH, 14)}" fill="${theme.cardBgAlt}" stroke="url(#cardEdge)" stroke-width="1.1" />
   <g clip-path="url(#portraitClip)">
     <rect x="${pBoxX}" y="${pBoxY}" width="${pBoxW}" height="${pBoxH}" fill="#060A14" />
     <rect x="${pBoxX}" y="${pBoxY}" width="${pBoxW}" height="${pBoxH}" fill="url(#pixelGrid)" />
-    <!-- Dot -> Skeleton wireframe layer -->
-    ${profileAnim.svg}
-    <!-- Full crisp HD photo layer revealed after skeleton formation -->
-    ${avatarDataUri ? `<image href="${avatarDataUri}" x="${pBoxX}" y="${pBoxY}" width="${pBoxW}" height="${pBoxH}" preserveAspectRatio="xMidYMin slice" class="hd-photo" />` : ""}
+    <!-- Normal crisp HD portrait -->
+    ${avatarDataUri ? `<image href="${avatarDataUri}" x="${pBoxX}" y="${pBoxY}" width="${pBoxW}" height="${pBoxH}" preserveAspectRatio="xMidYMin slice" />` : ""}
     <!-- Always-on continuous laser scanning line -->
     <g class="scan-bar">
       <rect x="${pBoxX}" y="0" width="${pBoxW}" height="22" fill="url(#scanGrad)" />
