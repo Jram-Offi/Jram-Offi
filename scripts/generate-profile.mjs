@@ -181,184 +181,239 @@ function samplePolylinePoints(segments, targetCount, jitter = 1.6, seedInit = 91
 }
 
 /**
- * Generates 6-stage morphing particle keyframes:
+ * Generates 6-stage structured vector + morphing particle evolution for VISUAL.MAP:
  * </> -> >_ -> { } -> AI / NEURAL -> ∞ -> JRAM
  */
-function buildVisualMapAnimation(cx, cy, labelY, primary, secondary, textWhite) {
-  const N = 168;
+function buildVisualMapAnimation(cx, cy, vmY, vmH, leftX, leftW, primary, secondary, textWhite, muted) {
+  const N = 96;
 
-  // Stage 1: </>
+  // Particle swarm targets around each stage for background motion
   const s1 = samplePolylinePoints(
     [
-      [-86, 0, -44, -34],
-      [-86, 0, -44, 34],
-      [-15, 44, 15, -44],
-      [86, 0, 44, -34],
-      [86, 0, 44, 34],
+      [-90, 0, -52, -32],
+      [-90, 0, -52, 32],
+      [-14, 40, 14, -40],
+      [90, 0, 52, -32],
+      [90, 0, 52, 32],
     ],
     N,
-    2.8,
+    3.5,
     101
   );
-
-  // Stage 2: >_
   const s2 = samplePolylinePoints(
     [
-      [-68, -36, -16, 0],
-      [-68, 36, -16, 0],
-      [4, 36, 72, 36],
-      [4, 32, 72, 32],
+      [-56, -22, -20, 0],
+      [-56, 22, -20, 0],
+      [-2, 22, 54, 22],
+      [-88, -50, 88, -50],
+      [-88, 50, 88, 50],
     ],
     N,
-    2.4,
+    3.0,
     202
   );
-
-  // Stage 3: { }
   const s3 = samplePolylinePoints(
     [
-      [-34, -44, -54, -38],
-      [-54, -38, -54, -10],
-      [-54, -10, -72, 0],
-      [-72, 0, -54, 10],
-      [-54, 10, -54, 38],
-      [-54, 38, -34, 44],
-      [34, -44, 54, -38],
-      [54, -38, 54, -10],
-      [54, -10, 72, 0],
-      [72, 0, 54, 10],
-      [54, 10, 54, 38],
-      [54, 38, 34, 44],
-      [-8, 0, 8, 0],
+      [-38, -46, -58, -32],
+      [-58, -32, -58, -12],
+      [-58, -12, -76, 0],
+      [-76, 0, -58, 12],
+      [-58, 12, -58, 32],
+      [-58, 32, -38, 46],
+      [38, -46, 58, -32],
+      [58, -32, 58, -12],
+      [58, -12, 76, 0],
+      [76, 0, 58, 12],
+      [58, 12, 58, 32],
+      [58, 32, 38, 46],
     ],
     N,
-    2.1,
+    3.0,
     303
   );
-
-  // Stage 4: AI / NEURAL network
-  const inNodes = [
-    [-82, -32],
-    [-82, 0],
-    [-82, 32],
-  ];
-  const midNodes = [
-    [-8, -42],
-    [-8, -14],
-    [-8, 14],
-    [-8, 42],
-  ];
-  const outNodes = [
-    [76, -20],
-    [76, 20],
-  ];
+  const inNodes = [[-74, -34], [-74, 0], [-74, 34]];
+  const midNodes = [[0, -44], [0, -15], [0, 15], [0, 44]];
+  const outNodes = [[74, -22], [74, 22]];
   const neuralSegs = [];
-  for (const [ax, ay] of inNodes) {
-    for (const [bx, by] of midNodes) {
-      neuralSegs.push([ax, ay, bx, by]);
-    }
-  }
-  for (const [ax, ay] of midNodes) {
-    for (const [bx, by] of outNodes) {
-      neuralSegs.push([ax, ay, bx, by]);
-    }
-  }
-  const s4 = samplePolylinePoints(neuralSegs, N, 1.5, 404);
-  // Pin first 18 particles tightly around the 9 neural hub nodes for crisp focal points
-  const hubs = [...inNodes, ...midNodes, ...outNodes];
-  for (let i = 0; i < 18; i++) {
-    const h = hubs[i % hubs.length];
-    s4[i] = { x: h[0] + (i % 2 === 0 ? -1.5 : 1.5), y: h[1] + (i < 9 ? -1.5 : 1.5) };
-  }
+  for (const [ax, ay] of inNodes) for (const [bx, by] of midNodes) neuralSegs.push([ax, ay, bx, by]);
+  for (const [ax, ay] of midNodes) for (const [bx, by] of outNodes) neuralSegs.push([ax, ay, bx, by]);
+  const s4 = samplePolylinePoints(neuralSegs, N, 2.5, 404);
 
-  // Stage 5: ∞ Lemniscate infinity curve
   const s5 = [];
   for (let i = 0; i < N; i++) {
     const t = (i / N) * Math.PI * 2;
     const denom = 1 + Math.sin(t) * Math.sin(t);
-    const x = (90 * Math.cos(t)) / denom;
-    const y = ((90 * Math.sin(t) * Math.cos(t)) / denom) * 1.35;
-    const jitter = (i % 3) - 1;
-    s5.push({ x: x + jitter * 1.4, y: y + jitter * 1.4 });
+    s5.push({
+      x: (86 * Math.cos(t)) / denom,
+      y: ((86 * Math.sin(t) * Math.cos(t)) / denom) * 1.25,
+    });
   }
-
-  // Stage 6: JRAM
   const s6 = samplePolylinePoints(
     [
-      // J
-      [-94, -28, -64, -28],
-      [-74, -28, -74, 20],
-      [-74, 20, -84, 30],
-      [-84, 30, -96, 20],
-      // R
-      [-48, 30, -48, -28],
-      [-48, -28, -22, -28],
-      [-22, -28, -18, -14],
-      [-18, -14, -24, 0],
-      [-24, 0, -48, 0],
-      [-34, 0, -16, 30],
-      // A
-      [0, 30, 18, -28],
-      [18, -28, 36, 30],
-      [6, 8, 30, 8],
-      // M
-      [54, 30, 54, -28],
-      [54, -28, 74, 6],
-      [74, 6, 94, -28],
-      [94, -28, 94, 30],
+      [-92, -26, -64, -26],
+      [-74, -26, -74, 18],
+      [-74, 18, -92, 18],
+      [-46, 26, -46, -26],
+      [-46, -26, -20, -26],
+      [-20, -26, -20, 0],
+      [-20, 0, -46, 0],
+      [-32, 0, -16, 26],
+      [2, 26, 20, -26],
+      [20, -26, 38, 26],
+      [54, 26, 54, -26],
+      [54, -26, 74, 4],
+      [74, 4, 94, -26],
+      [94, -26, 94, 26],
     ],
     N,
-    1.5,
+    2.5,
     606
   );
 
-  const palette = [primary, primary, primary, "#38BDF8", secondary, secondary, textWhite];
+  const palette = [primary, "#38BDF8", secondary, textWhite];
   const cssRules = [];
   const circles = [];
 
   for (let i = 0; i < N; i++) {
-    const p1 = s1[i];
-    const p2 = s2[i];
-    const p3 = s3[i];
-    const p4 = s4[i];
-    const p5 = s5[i];
-    const p6 = s6[i];
-
+    const p1 = s1[i], p2 = s2[i], p3 = s3[i], p4 = s4[i], p5 = s5[i], p6 = s6[i];
     cssRules.push(
       `@keyframes vm${i}{` +
-        `0%,10%{transform:translate(${(cx + p1.x).toFixed(1)}px,${(cy + p1.y).toFixed(1)}px)}` +
-        `17%,27%{transform:translate(${(cx + p2.x).toFixed(1)}px,${(cy + p2.y).toFixed(1)}px)}` +
-        `33%,43%{transform:translate(${(cx + p3.x).toFixed(1)}px,${(cy + p3.y).toFixed(1)}px)}` +
-        `50%,60%{transform:translate(${(cx + p4.x).toFixed(1)}px,${(cy + p4.y).toFixed(1)}px)}` +
-        `67%,77%{transform:translate(${(cx + p5.x).toFixed(1)}px,${(cy + p5.y).toFixed(1)}px)}` +
-        `83%,93%{transform:translate(${(cx + p6.x).toFixed(1)}px,${(cy + p6.y).toFixed(1)}px)}` +
+        `0%,11%{transform:translate(${(cx + p1.x).toFixed(1)}px,${(cy + p1.y).toFixed(1)}px)}` +
+        `17%,28%{transform:translate(${(cx + p2.x).toFixed(1)}px,${(cy + p2.y).toFixed(1)}px)}` +
+        `33%,44%{transform:translate(${(cx + p3.x).toFixed(1)}px,${(cy + p3.y).toFixed(1)}px)}` +
+        `50%,61%{transform:translate(${(cx + p4.x).toFixed(1)}px,${(cy + p4.y).toFixed(1)}px)}` +
+        `67%,78%{transform:translate(${(cx + p5.x).toFixed(1)}px,${(cy + p5.y).toFixed(1)}px)}` +
+        `83%,94%{transform:translate(${(cx + p6.x).toFixed(1)}px,${(cy + p6.y).toFixed(1)}px)}` +
         `100%{transform:translate(${(cx + p1.x).toFixed(1)}px,${(cy + p1.y).toFixed(1)}px)}}`
     );
-
-    const r = i < 18 ? "2.4" : (1.35 + (i % 4) * 0.35).toFixed(2);
-    const col = palette[i % palette.length];
-    circles.push(`<circle cx="0" cy="0" r="${r}" fill="${col}" style="animation:vm${i} 18s ease-in-out infinite" />`);
+    const r = (1.1 + (i % 3) * 0.35).toFixed(2);
+    circles.push(
+      `<circle cx="0" cy="0" r="${r}" fill="${palette[i % palette.length]}" fill-opacity="0.48" style="animation:vm${i} 18s ease-in-out infinite" />`
+    );
   }
 
-  const labels = [
-    "[01/06] CODE // </>",
-    "[02/06] CLI // >_",
-    "[03/06] ARCH // { }",
-    "[04/06] AI // NEURAL",
-    "[05/06] SCALE // ∞",
-    "[06/06] LEAD // JRAM",
+  // Stage visibility keyframes (crisp fade + slight scale pop)
+  const stageCss = [
+    `@keyframes vmS0{0%,11%{opacity:1;transform:scale(1)}15%,95%{opacity:0;transform:scale(0.9)}99%,100%{opacity:1;transform:scale(1)}}`,
+    `@keyframes vmS1{0%,12%{opacity:0;transform:scale(0.9)}17%,28%{opacity:1;transform:scale(1)}32%,100%{opacity:0;transform:scale(0.9)}}`,
+    `@keyframes vmS2{0%,29%{opacity:0;transform:scale(0.9)}33%,44%{opacity:1;transform:scale(1)}48%,100%{opacity:0;transform:scale(0.9)}}`,
+    `@keyframes vmS3{0%,46%{opacity:0;transform:scale(0.9)}50%,61%{opacity:1;transform:scale(1)}65%,100%{opacity:0;transform:scale(0.9)}}`,
+    `@keyframes vmS4{0%,62%{opacity:0;transform:scale(0.9)}67%,78%{opacity:1;transform:scale(1)}82%,100%{opacity:0;transform:scale(0.9)}}`,
+    `@keyframes vmS5{0%,79%{opacity:0;transform:scale(0.9)}83%,94%{opacity:1;transform:scale(1)}98%,100%{opacity:0;transform:scale(0.9)}}`,
+    `@keyframes dashRace{0%{stroke-dashoffset:100}100%{stroke-dashoffset:0}}`,
+    `@keyframes pulseEdge{0%{stroke-dashoffset:45}100%{stroke-dashoffset:0}}`,
+    `@keyframes termBlink{0%,49%{opacity:1}50%,100%{opacity:0.15}}`,
   ];
+
+  // Crisp structured vector stages centered at (0, 0) inside <g transform="translate(cx, cy)">
+  const stagesSvg = `
+    <g transform="translate(${cx}, ${cy})">
+      <!-- STAGE 1: </> -->
+      <g style="transform-origin:0 0;animation:vmS0 18s ease-in-out infinite">
+        <path d="M -52 -32 L -90 0 L -52 32" fill="none" stroke="${primary}" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.32" />
+        <path d="M -52 -32 L -90 0 L -52 32" fill="none" stroke="${primary}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+        <path d="M -14 40 L 14 -40" fill="none" stroke="${secondary}" stroke-width="6.5" stroke-linecap="round" stroke-opacity="0.3" />
+        <path d="M -14 40 L 14 -40" fill="none" stroke="${secondary}" stroke-width="3" stroke-linecap="round" />
+        <path d="M 52 -32 L 90 0 L 52 32" fill="none" stroke="${primary}" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.32" />
+        <path d="M 52 -32 L 90 0 L 52 32" fill="none" stroke="${primary}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+        <circle cx="-90" cy="0" r="3" fill="${textWhite}" />
+        <circle cx="90" cy="0" r="3" fill="${textWhite}" />
+      </g>
+
+      <!-- STAGE 2: >_ -->
+      <g style="transform-origin:0 0;animation:vmS1 18s ease-in-out infinite">
+        <path d="M -78 -50 L 78 -50 L 88 -40 L 88 40 L 78 50 L -78 50 L -88 40 L -88 -40 Z" fill="#070C17" fill-opacity="0.82" stroke="${primary}" stroke-opacity="0.5" stroke-width="1.2" />
+        <line x1="-88" y1="-32" x2="88" y2="-32" stroke="${primary}" stroke-opacity="0.28" stroke-width="1" />
+        <circle cx="-74" cy="-41" r="2.2" fill="${secondary}" />
+        <circle cx="-64" cy="-41" r="2.2" fill="${primary}" />
+        <text x="74" y="-38" text-anchor="end" fill="${muted}" font-family="${FONT_MONO}" font-size="8.5">SH // ZSH</text>
+        <path d="M -52 -16 L -18 6 L -52 28" fill="none" stroke="${primary}" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.3" />
+        <path d="M -52 -16 L -18 6 L -52 28" fill="none" stroke="${primary}" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" />
+        <line x1="-2" y1="26" x2="54" y2="26" stroke="${secondary}" stroke-width="5" stroke-linecap="round" style="animation:termBlink 0.9s steps(2,start) infinite" />
+      </g>
+
+      <!-- STAGE 3: { } -->
+      <g style="transform-origin:0 0;animation:vmS2 18s ease-in-out infinite">
+        <path d="M -38 -46 C -60 -46 -56 -14 -76 0 C -56 14 -60 46 -38 46" fill="none" stroke="${primary}" stroke-width="7" stroke-linecap="round" stroke-opacity="0.28" />
+        <path d="M -38 -46 C -60 -46 -56 -14 -76 0 C -56 14 -60 46 -38 46" fill="none" stroke="${primary}" stroke-width="3" stroke-linecap="round" />
+        <path d="M 38 -46 C 60 -46 56 -14 76 0 C 56 14 60 46 38 46" fill="none" stroke="${primary}" stroke-width="7" stroke-linecap="round" stroke-opacity="0.28" />
+        <path d="M 38 -46 C 60 -46 56 -14 76 0 C 56 14 60 46 38 46" fill="none" stroke="${primary}" stroke-width="3" stroke-linecap="round" />
+        <path d="M 0 -22 L 22 0 L 0 22 L -22 0 Z" fill="#0A1222" stroke="${secondary}" stroke-width="1.8" />
+        <circle cx="0" cy="0" r="4.5" fill="${secondary}" />
+        <line x1="-40" y1="0" x2="-26" y2="0" stroke="${primary}" stroke-opacity="0.5" stroke-dasharray="2 3" />
+        <line x1="26" y1="0" x2="40" y2="0" stroke="${primary}" stroke-opacity="0.5" stroke-dasharray="2 3" />
+      </g>
+
+      <!-- STAGE 4: AI / NEURAL -->
+      <g style="transform-origin:0 0;animation:vmS3 18s ease-in-out infinite">
+        ${neuralSegs
+          .map(
+            ([x1, y1, x2, y2], idx) =>
+              `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${primary}" stroke-opacity="0.35" stroke-width="1.15" />` +
+              (idx % 3 === 0
+                ? `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${secondary}" stroke-width="1.4" stroke-dasharray="9 36" style="animation:pulseEdge 1.6s linear infinite" />`
+                : "")
+          )
+          .join("\n        ")}
+        ${[...inNodes, ...midNodes, ...outNodes]
+          .map(([nx, ny], idx) => {
+            const col = idx >= 7 ? secondary : primary;
+            return `<circle cx="${nx}" cy="${ny}" r="6.5" fill="#080B12" stroke="${col}" stroke-width="1.8" /><circle cx="${nx}" cy="${ny}" r="2.4" fill="${textWhite}" />`;
+          })
+          .join("\n        ")}
+      </g>
+
+      <!-- STAGE 5: ∞ -->
+      <g style="transform-origin:0 0;animation:vmS4 18s ease-in-out infinite">
+        <path d="M 0 0 C 28 -44 86 -44 86 0 C 86 44 28 44 0 0 C -28 -44 -86 -44 -86 0 C -86 44 -28 44 0 0 Z" fill="none" stroke="${primary}" stroke-opacity="0.28" stroke-width="8" stroke-linecap="round" />
+        <path d="M 0 0 C 28 -44 86 -44 86 0 C 86 44 28 44 0 0 C -28 -44 -86 -44 -86 0 C -86 44 -28 44 0 0 Z" fill="none" stroke="${primary}" stroke-width="2.4" />
+        <path d="M 0 0 C 28 -44 86 -44 86 0 C 86 44 28 44 0 0 C -28 -44 -86 -44 -86 0 C -86 44 -28 44 0 0 Z" fill="none" stroke="${secondary}" stroke-width="3.2" stroke-linecap="round" pathLength="100" stroke-dasharray="22 78" style="animation:dashRace 2.2s linear infinite" />
+        <circle cx="0" cy="0" r="4" fill="${textWhite}" />
+      </g>
+
+      <!-- STAGE 6: JRAM -->
+      <g style="transform-origin:0 0;animation:vmS5 18s ease-in-out infinite">
+        <path d="M -98 -40 L -86 -40 M -98 -40 L -98 -28 M 98 -40 L 86 -40 M 98 -40 L 98 -28 M -98 40 L -86 40 M -98 40 L -98 28 M 98 40 L 86 40 M 98 40 L 98 28" fill="none" stroke="${primary}" stroke-opacity="0.6" stroke-width="1.4" />
+        <!-- J -->
+        <path d="M -88 -24 L -62 -24 M -71 -24 L -71 14 C -71 23 -83 25 -90 16" fill="none" stroke="${secondary}" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.32" />
+        <path d="M -88 -24 L -62 -24 M -71 -24 L -71 14 C -71 23 -83 25 -90 16" fill="none" stroke="${secondary}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+        <!-- R -->
+        <path d="M -46 24 L -46 -24 L -24 -24 C -14 -24 -14 -2 -24 -2 L -46 -2 M -30 -2 L -16 24" fill="none" stroke="${textWhite}" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.22" />
+        <path d="M -46 24 L -46 -24 L -24 -24 C -14 -24 -14 -2 -24 -2 L -46 -2 M -30 -2 L -16 24" fill="none" stroke="${textWhite}" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" />
+        <!-- A -->
+        <path d="M 0 24 L 18 -24 L 36 24 M 6 9 L 30 9" fill="none" stroke="${primary}" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.32" />
+        <path d="M 0 24 L 18 -24 L 36 24 M 6 9 L 30 9" fill="none" stroke="${primary}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+        <!-- M -->
+        <path d="M 52 24 L 52 -24 L 72 4 L 92 -24 L 92 24" fill="none" stroke="${secondary}" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.32" />
+        <path d="M 52 24 L 52 -24 L 72 4 L 92 -24 L 92 24" fill="none" stroke="${secondary}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+      </g>
+    </g>
+  `;
+
+  // Stage labels & synchronized 6-node timeline pills at bottom of VISUAL.MAP
+  const stageMeta = [
+    { short: "</>", full: "[01/06] CODE // </>" },
+    { short: ">_", full: "[02/06] CLI // >_" },
+    { short: "{ }", full: "[03/06] ARCH // { }" },
+    { short: "AI", full: "[04/06] AI // NEURAL" },
+    { short: "∞", full: "[05/06] SCALE // ∞" },
+    { short: "JRAM", full: "[06/06] LEAD // JRAM" },
+  ];
+
   const labelRules = [];
   const labelNodes = [];
+  const stepNodes = [];
+  const stepBarY = vmY + vmH - 22;
+  const stepStartX = leftX + 34;
+  const stepEndX = leftX + leftW - 34;
+  const stepSpan = (stepEndX - stepStartX) / (stageMeta.length - 1);
 
-  labels.forEach((lbl, idx) => {
+  stageMeta.forEach((meta, idx) => {
     const start = idx * 16.66;
-    const holdEnd = start + 10.5;
+    const holdEnd = start + 11.0;
     const fadeOut = start + 14.5;
     if (idx === 0) {
-      labelRules.push(
-        `@keyframes vml0{0%,10.5%{opacity:1}14.5%,93%{opacity:0}96.5%,100%{opacity:1}}`
-      );
+      labelRules.push(`@keyframes vml0{0%,11%{opacity:1}15%,95%{opacity:0}99%,100%{opacity:1}}`);
     } else {
       labelRules.push(
         `@keyframes vml${idx}{0%,${Math.max(0, start - 2).toFixed(1)}%{opacity:0}` +
@@ -366,15 +421,29 @@ function buildVisualMapAnimation(cx, cy, labelY, primary, secondary, textWhite) 
           `${fadeOut.toFixed(1)}%,100%{opacity:0}}`
       );
     }
+
     labelNodes.push(
-      `<text x="${cx}" y="${labelY}" text-anchor="middle" fill="${idx >= 3 ? secondary : primary}" font-family="${FONT_MONO}" font-size="11" font-weight="600" letter-spacing="1.2" style="animation:vml${idx} 18s linear infinite">${escapeXml(lbl)}</text>`
+      `<text x="${cx}" y="${vmY + vmH - 48}" text-anchor="middle" fill="${idx >= 3 ? secondary : primary}" font-family="${FONT_MONO}" font-size="11" font-weight="700" letter-spacing="1.2" style="animation:vml${idx} 18s linear infinite">${escapeXml(meta.full)}</text>`
     );
+
+    const sx = +(stepStartX + idx * stepSpan).toFixed(1);
+    const activeCol = idx >= 3 ? secondary : primary;
+    stepNodes.push(`
+      <circle cx="${sx}" cy="${stepBarY}" r="3.5" fill="#0C1324" stroke="${muted}" stroke-opacity="0.45" stroke-width="1" />
+      <circle cx="${sx}" cy="${stepBarY}" r="4.5" fill="${activeCol}" style="animation:vml${idx} 18s linear infinite" />
+      <text x="${sx}" y="${stepBarY + 13}" text-anchor="middle" fill="${muted}" font-family="${FONT_MONO}" font-size="8.5">${escapeXml(meta.short)}</text>
+      <text x="${sx}" y="${stepBarY + 13}" text-anchor="middle" fill="${activeCol}" font-family="${FONT_MONO}" font-size="8.5" font-weight="700" style="animation:vml${idx} 18s linear infinite">${escapeXml(meta.short)}</text>
+    `);
   });
 
+  const timelineTrack = `
+    <line x1="${stepStartX}" y1="${stepBarY}" x2="${stepEndX}" y2="${stepBarY}" stroke="#1E293B" stroke-width="1.5" />
+    ${stepNodes.join("")}
+  `;
+
   return {
-    css: [...cssRules, ...labelRules].join("\n      "),
-    particlesSvg: circles.join("\n    "),
-    labelsSvg: labelNodes.join("\n    "),
+    css: [...cssRules, ...stageCss, ...labelRules].join("\n      "),
+    svg: `${circles.join("\n    ")}\n    ${stagesSvg}\n    ${labelNodes.join("\n    ")}\n    ${timelineTrack}`,
   };
 }
 
@@ -559,9 +628,19 @@ function generateSvg(config) {
   const row1Bottom = hlY + hlCardH;
   const vmH = Math.max(248, row1Bottom - vmY);
   const vmCenterX = leftX + leftW / 2;
-  const vmCenterY = vmY + vmH / 2 - 10;
-  const vmLabelY = vmY + vmH - 22;
-  const visualMapAnim = buildVisualMapAnimation(vmCenterX, vmCenterY, vmLabelY, theme.primary, theme.secondary, theme.text);
+  const vmCenterY = vmY + vmH / 2 - 18;
+  const visualMapAnim = buildVisualMapAnimation(
+    vmCenterX,
+    vmCenterY,
+    vmY,
+    vmH,
+    leftX,
+    leftW,
+    theme.primary,
+    theme.secondary,
+    theme.text,
+    theme.muted
+  );
 
   // [01] PROFILE.IMG normal HD avatar + continuous scanner
   const avatarDataUri = resolveAvatarDataUri(config.avatarPath);
@@ -755,14 +834,19 @@ function generateSvg(config) {
   <text x="${pBoxX + 14}" y="${pBoxY + pBoxH - 14}" fill="${theme.secondary}" font-family="${FONT_MONO}" font-size="11" font-weight="600">${escapeXml(config.tagline || "Creating Beyond Limits.")}</text>
   ${chamferBrackets(leftX, row1Y, leftW, pCardH, 16, theme.primary, theme.secondary)}
 
-  <!-- [02] VISUAL.MAP — 6-Stage Continuous Morphing Particles -->
+  <!-- [02] VISUAL.MAP — Structured 6-Stage Evolution -->
   <path d="${chamferPath(leftX, vmY, leftW, vmH, 14)}" fill="${theme.cardBgAlt}" stroke="url(#cardEdge)" stroke-width="1.1" />
+  <clipPath id="vmClip"><path d="${chamferPath(leftX + 2, vmY + 2, leftW - 4, vmH - 4, 12)}" /></clipPath>
+  <g clip-path="url(#vmClip)">
+    <rect x="${leftX}" y="${vmY}" width="${leftW}" height="${vmH}" fill="url(#pixelGrid)" opacity="0.65" />
+    <circle cx="${vmCenterX}" cy="${vmCenterY}" r="88" fill="none" stroke="${theme.primary}" stroke-opacity="0.14" stroke-width="1" stroke-dasharray="6 6" class="ring-cw" />
+    <circle cx="${vmCenterX}" cy="${vmCenterY}" r="64" fill="none" stroke="${theme.secondary}" stroke-opacity="0.16" stroke-width="1" stroke-dasharray="3 9" class="ring-ccw" />
+    <line x1="${leftX + 18}" y1="${vmCenterY}" x2="${leftX + leftW - 18}" y2="${vmCenterY}" stroke="${theme.primary}" stroke-opacity="0.08" stroke-width="1" />
+    <line x1="${vmCenterX}" y1="${vmY + 42}" x2="${vmCenterX}" y2="${vmY + vmH - 68}" stroke="${theme.primary}" stroke-opacity="0.08" stroke-width="1" />
+    ${visualMapAnim.svg}
+  </g>
   <text x="${leftX + 18}" y="${vmY + 24}" fill="${theme.muted}" font-family="${FONT_MONO}" font-size="10.5" letter-spacing="1.2">VISUAL.MAP</text>
   <text x="${leftX + leftW - 18}" y="${vmY + 24}" text-anchor="end" fill="${theme.primary}" font-family="${FONT_MONO}" font-size="10" font-weight="700">[MORPH.6X]</text>
-  <circle cx="${vmCenterX}" cy="${vmCenterY}" r="74" fill="none" stroke="${theme.primary}" stroke-opacity="0.16" stroke-width="1" stroke-dasharray="6 6" class="ring-cw" />
-  <circle cx="${vmCenterX}" cy="${vmCenterY}" r="56" fill="none" stroke="${theme.secondary}" stroke-opacity="0.18" stroke-width="1" stroke-dasharray="3 9" class="ring-ccw" />
-  ${visualMapAnim.particlesSvg}
-  ${visualMapAnim.labelsSvg}
   ${chamferBrackets(leftX, vmY, leftW, vmH, 14, theme.primary, theme.secondary)}
 
   <!-- [03] SYSTEM.TELEMETRY -->
