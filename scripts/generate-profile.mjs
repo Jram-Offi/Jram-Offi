@@ -82,19 +82,6 @@ function resolveAvatarDataUri(configuredPath) {
   return null;
 }
 
-function loadAvatarPixels(configuredPath) {
-  const abs = path.resolve(rootDir, configuredPath || "assets/avatar-pixels.json");
-  if (!fs.existsSync(abs)) return null;
-  try {
-    return JSON.parse(fs.readFileSync(abs, "utf8"));
-  } catch {
-    return null;
-  }
-}
-
-/**
- * Generates an octagonal/chamfered sci-fi tactical panel SVG path.
- */
 function chamferPath(x, y, w, h, cut = 14) {
   const c = Math.min(cut, w / 3, h / 3);
   return [
@@ -386,78 +373,155 @@ function buildVisualMapAnimation(cx, cy, labelY, primary, secondary, textWhite) 
 }
 
 /**
- * Generates the single-pixel mosaic assembly + laser scanning reveal for PROFILE.IMG.
+ * Generates the Continuous Scanner + Dot -> Biometric Skeleton -> HD Portrait animation for PROFILE.IMG.
  */
-function buildPixelAssembly(boxX, boxY, boxW, boxH, pixelData) {
-  if (!pixelData || !Array.isArray(pixelData.colors)) {
-    return { css: "", rectsSvg: "" };
-  }
+function buildDotToSkeletonProfile(boxX, boxY, boxW, boxH, primary, secondary, textWhite) {
+  const p = (u, v) => [+(boxX + u * boxW).toFixed(1), +(boxY + v * boxH).toFixed(1)];
+  const poly = (pts) => pts.map(([u, v], i) => `${i === 0 ? "M" : "L"} ${p(u, v).join(" ")}`).join(" ");
 
-  const cols = pixelData.cols || 30;
-  const rows = pixelData.rows || 36;
-  const cellW = boxW / cols;
-  const cellH = boxH / rows;
-  const drawW = (cellW - 0.8).toFixed(1);
-  const drawH = (cellH - 0.8).toFixed(1);
+  const [dotX, dotY] = p(0.46, 0.48); // Upper chest / clavicle core seed dot
 
-  const scatterOffsets = [
-    [-44, -36],
-    [44, -32],
-    [-52, 10],
-    [52, 14],
-    [-36, 40],
-    [38, 36],
+  // Layer A: Core structural skeleton (spine, clavicle, arm bones, rib vectors)
+  const bonePaths = [
+    poly([[0.45, 0.39], [0.46, 0.48], [0.46, 0.72], [0.45, 0.94]]), // Spine axis
+    poly([[0.20, 0.52], [0.46, 0.47], [0.78, 0.50]]), // Clavicle / Shoulders
+    poly([[0.20, 0.52], [0.11, 0.77], [0.29, 0.78], [0.37, 0.74]]), // Left arm -> mic hand
+    poly([[0.78, 0.50], [0.89, 0.76], [0.61, 0.85], [0.47, 0.84]]), // Right arm -> lower mic hand
+    poly([[0.34, 0.54], [0.46, 0.56], [0.58, 0.54]]), // Rib 1
+    poly([[0.36, 0.62], [0.46, 0.64], [0.56, 0.62]]), // Rib 2
+    poly([[0.38, 0.70], [0.46, 0.72], [0.54, 0.70]]), // Rib 3
+    poly([[0.45, 0.39], [0.43, 0.24], [0.43, 0.17]]), // Cranial axis
   ];
 
-  const css = [
-    ...scatterOffsets.map(
-      ([dx, dy], idx) =>
-        `@keyframes pxFly${idx}{` +
-        `0%{opacity:0;transform:translate(${dx}px,${dy}px) scale(0.18)}` +
-        `5%{opacity:1;transform:translate(0,0) scale(1)}` +
-        `72%{opacity:1;transform:translate(0,0) scale(1)}` +
-        `78%,100%{opacity:0;transform:translate(${-dx * 0.6}px,${-dy * 0.6}px) scale(0.15)}}`
-    ),
-    `@keyframes scanBeam{` +
-      `0%{transform:translateY(${boxY - 14}px);opacity:0}` +
-      `3%{opacity:1}` +
-      `24%{transform:translateY(${boxY + boxH}px);opacity:1}` +
-      `26%{opacity:0}` +
-      `27%{transform:translateY(${boxY - 10}px);opacity:0}` +
-      `29%{opacity:0.95}` +
-      `35%{transform:translateY(${boxY + boxH}px);opacity:0}` +
-      `68%{transform:translateY(${boxY - 10}px);opacity:0}` +
-      `70%{opacity:0.85}` +
-      `76%{transform:translateY(${boxY + boxH}px);opacity:0}` +
-      `100%{transform:translateY(${boxY + boxH}px);opacity:0}}`,
-    `@keyframes hdReveal{` +
-      `0%,27%{opacity:0}` +
-      `34%,68%{opacity:1}` +
-      `73%,100%{opacity:0}}`,
-  ].join("\n      ");
+  // Layer B: Facial biometric wireframe, silhouette & microphone wireframe
+  const meshPaths = [
+    // Face & jawline contour
+    poly([[0.43, 0.19], [0.33, 0.23], [0.32, 0.31], [0.40, 0.40], [0.51, 0.36], [0.56, 0.27], [0.51, 0.21], [0.43, 0.19]]),
+    // Facial triangulation mesh (brows, eyes, nose, mouth, cheeks)
+    poly([[0.325, 0.242], [0.372, 0.238], [0.388, 0.245], [0.405, 0.236], [0.465, 0.233]]),
+    poly([[0.33, 0.262], [0.365, 0.262], [0.365, 0.305], [0.395, 0.314], [0.435, 0.258], [0.405, 0.258]]),
+    poly([[0.32, 0.31], [0.365, 0.305], [0.365, 0.344], [0.43, 0.341], [0.51, 0.36]]),
+    poly([[0.365, 0.344], [0.40, 0.40], [0.43, 0.341], [0.395, 0.314], [0.388, 0.245]]),
+    poly([[0.345, 0.262], [0.32, 0.31], [0.40, 0.40]]),
+    poly([[0.435, 0.258], [0.51, 0.36], [0.56, 0.27], [0.465, 0.233]]),
+    // Curly hair outer wireframe
+    poly([[0.30, 0.29], [0.28, 0.20], [0.36, 0.13], [0.48, 0.11], [0.59, 0.16], [0.62, 0.24], [0.58, 0.33]]),
+    // Blazer shoulders, sleeves & lapels
+    poly([[0.37, 0.44], [0.17, 0.50], [0.10, 0.72], [0.12, 0.88], [0.24, 0.94]]),
+    poly([[0.55, 0.40], [0.81, 0.49], [0.90, 0.73], [0.93, 0.86], [0.84, 0.94]]),
+    poly([[0.38, 0.42], [0.37, 0.60], [0.45, 0.71]]),
+    poly([[0.55, 0.40], [0.56, 0.57], [0.48, 0.71]]),
+    // Microphone handle wireframe
+    poly([[0.435, 0.78], [0.435, 0.88]]),
+  ];
 
-  const rects = [];
-  for (let r = 0; r < rows; r++) {
-    for (let c = 0; c < cols; c++) {
-      const idx = r * cols + c;
-      const hex = pixelData.colors[idx];
-      if (!hex) continue;
-      // Pseudo-random per-pixel jitter so pixels attach individually rather than solid bars
-      const jitter = ((c * 17 + r * 31) % 7) * 0.08;
-      const delay = ((r / Math.max(1, rows - 1)) * 2.55 + jitter).toFixed(2);
-      const flyIdx = (c * 5 + r * 3) % scatterOffsets.length;
-      const px = (boxX + c * cellW).toFixed(1);
-      const py = (boxY + r * cellH).toFixed(1);
-      rects.push(
-        `<rect x="${px}" y="${py}" width="${drawW}" height="${drawH}" rx="1.2" fill="${hex}" class="px" style="animation-name:pxFly${flyIdx};animation-delay:${delay}s" />`
-      );
-    }
-  }
+  // Key skeletal & biometric joint vertices
+  const jointCoords = [
+    [0.46, 0.47, 3.8, secondary], // Core chest
+    [0.44, 0.39, 3.0, primary],   // Neck base
+    [0.20, 0.52, 3.4, secondary], // Left shoulder
+    [0.78, 0.50, 3.4, secondary], // Right shoulder
+    [0.11, 0.77, 3.2, primary],   // Left elbow
+    [0.89, 0.76, 3.2, primary],   // Right elbow
+    [0.29, 0.78, 3.0, secondary], // Left wrist
+    [0.61, 0.85, 3.0, secondary], // Right wrist
+    [0.345, 0.262, 2.5, textWhite], // Left eye
+    [0.435, 0.258, 2.5, textWhite], // Right eye
+    [0.365, 0.305, 2.4, secondary], // Nose tip
+    [0.40, 0.40, 2.6, primary],   // Chin
+    [0.56, 0.27, 2.5, primary],   // Ear
+    [0.435, 0.75, 3.2, secondary], // Mic core
+  ];
 
-  return {
-    css,
-    rectsSvg: rects.join("\n      "),
-  };
+  const [micX, micY] = p(0.435, 0.75);
+
+  const css = `
+      @keyframes coreDot {
+        0%, 10% { opacity: 1; transform: scale(1); }
+        16%, 90% { opacity: 0.25; transform: scale(0.75); }
+        96%, 100% { opacity: 1; transform: scale(1); }
+      }
+      @keyframes corePing {
+        0% { transform: scale(1); opacity: 0.95; }
+        14% { transform: scale(12); opacity: 0; }
+        14.1%, 90% { transform: scale(1); opacity: 0; }
+        95% { transform: scale(7); opacity: 0.5; }
+        100% { transform: scale(1); opacity: 0; }
+      }
+      @keyframes skelBox {
+        0%, 4% { opacity: 0; transform: scale(0.02); }
+        11% { opacity: 1; transform: scale(1); }
+        38% { opacity: 1; transform: scale(1); }
+        46%, 84% { opacity: 0; transform: scale(1); }
+        89% { opacity: 1; transform: scale(1); }
+        95% { opacity: 1; transform: scale(1); }
+        100% { opacity: 0; transform: scale(0.02); }
+      }
+      @keyframes drawBone {
+        0%, 7% { stroke-dashoffset: 100; }
+        18%, 92% { stroke-dashoffset: 0; }
+        99%, 100% { stroke-dashoffset: 100; }
+      }
+      @keyframes drawMesh {
+        0%, 14% { stroke-dashoffset: 100; opacity: 0.25; }
+        28%, 91% { stroke-dashoffset: 0; opacity: 0.95; }
+        99%, 100% { stroke-dashoffset: 100; opacity: 0; }
+      }
+      @keyframes nodePop {
+        0%, 11% { opacity: 0; transform: scale(0.2); }
+        18%, 92% { opacity: 1; transform: scale(1); }
+        98%, 100% { opacity: 0; transform: scale(0.2); }
+      }
+      @keyframes hdReveal {
+        0%, 38% { opacity: 0; }
+        47%, 84% { opacity: 1; }
+        90%, 100% { opacity: 0; }
+      }
+      @keyframes scanBeam {
+        0% { transform: translateY(${boxY + 2}px); }
+        50% { transform: translateY(${boxY + boxH - 22}px); }
+        100% { transform: translateY(${boxY + 2}px); }
+      }
+      .core-dot { transform-box: fill-box; transform-origin: center; animation: coreDot 14s ease-in-out infinite; }
+      .core-ping { transform-box: fill-box; transform-origin: center; animation: corePing 14s ease-out infinite; }
+      .skel-box { transform-origin: ${dotX}px ${dotY}px; animation: skelBox 14s ease-in-out infinite; }
+      .skel-bone { stroke-dasharray: 100; animation: drawBone 14s ease-in-out infinite; }
+      .skel-mesh { stroke-dasharray: 100; animation: drawMesh 14s ease-in-out infinite; }
+      .skel-node { transform-box: fill-box; transform-origin: center; animation: nodePop 14s ease-out infinite; }
+      .hd-photo { animation: hdReveal 14s ease-in-out infinite; }
+      .scan-bar { animation: scanBeam 3.8s ease-in-out infinite; }
+  `;
+
+  const svg = `
+    <!-- Initial single core dot + expanding biometric sonar -->
+    <circle cx="${dotX}" cy="${dotY}" r="3" fill="none" stroke="${primary}" stroke-width="1.5" class="core-ping" />
+    <circle cx="${dotX}" cy="${dotY}" r="4.5" fill="${secondary}" stroke="${primary}" stroke-width="1.5" class="core-dot" />
+
+    <!-- Expanding Skeleton Wireframe (Dot -> Skeleton) -->
+    <g class="skel-box">
+      ${bonePaths
+        .map(
+          (d) =>
+            `<path d="${d}" fill="none" stroke="${primary}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" pathLength="100" class="skel-bone" />`
+        )
+        .join("\n      ")}
+      ${meshPaths
+        .map(
+          (d) =>
+            `<path d="${d}" fill="none" stroke="#38BDF8" stroke-opacity="0.85" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round" pathLength="100" class="skel-mesh" />`
+        )
+        .join("\n      ")}
+      <circle cx="${micX}" cy="${micY}" r="11" fill="none" stroke="${secondary}" stroke-width="1.2" stroke-dasharray="3 2" pathLength="100" class="skel-mesh" />
+      ${jointCoords
+        .map(([u, v, r, col]) => {
+          const [jx, jy] = p(u, v);
+          return `<circle cx="${jx}" cy="${jy}" r="${r}" fill="${col}" stroke="#080B12" stroke-width="0.9" class="skel-node" />`;
+        })
+        .join("\n      ")}
+    </g>
+  `;
+
+  return { css, svg };
 }
 
 function renderSocialIcon(kind, cx, cy, primary, secondary) {
@@ -631,10 +695,9 @@ function generateSvg(config) {
   const vmLabelY = vmY + vmH - 22;
   const visualMapAnim = buildVisualMapAnimation(vmCenterX, vmCenterY, vmLabelY, theme.primary, theme.secondary, theme.text);
 
-  // [01] PROFILE.IMG pixel assembly + HD overlay
+  // [01] PROFILE.IMG dot -> skeleton -> HD reveal + continuous scanner
   const avatarDataUri = resolveAvatarDataUri(config.avatarPath);
-  const pixelData = loadAvatarPixels(config.avatarPixelsPath);
-  const pixelAnim = buildPixelAssembly(pBoxX, pBoxY, pBoxW, pBoxH, pixelData);
+  const profileAnim = buildDotToSkeletonProfile(pBoxX, pBoxY, pBoxW, pBoxH, theme.primary, theme.secondary, theme.text);
 
   // Row 2: [05] ABOUT.ME & [06] PRINCIPLES
   const row2Y = Math.max(row1Bottom, vmY + vmH) + 16;
@@ -779,17 +842,7 @@ function generateSvg(config) {
       .ring-ccw { transform-origin: ${vmCenterX}px ${vmCenterY}px; animation: spinRev 18s linear infinite; }
       .marquee-left { animation: marqueeLeft 32s linear infinite; }
       .marquee-right { animation: marqueeRight 36s linear infinite; }
-      .px {
-        transform-box: fill-box;
-        transform-origin: center;
-        animation-duration: 14s;
-        animation-timing-function: ease-out;
-        animation-iteration-count: infinite;
-        animation-fill-mode: both;
-      }
-      .scan-bar { animation: scanBeam 14s linear infinite; }
-      .hd-photo { animation: hdReveal 14s ease-in-out infinite; }
-      ${pixelAnim.css}
+      ${profileAnim.css}
       ${visualMapAnim.css}
     ]]></style>
   </defs>
@@ -810,24 +863,28 @@ function generateSvg(config) {
   <path d="${chamferPath(navX + navW - 118, navY + 9, 104, 24, 6)}" fill="${theme.secondary}" fill-opacity="0.14" stroke="${theme.secondary}" stroke-opacity="0.65" stroke-width="0.9" />
   <text x="${navX + navW - 66}" y="${navY + 24.5}" text-anchor="middle" fill="${theme.secondary}" font-family="${FONT_MONO}" font-size="10.5" font-weight="700">${escapeXml(config.locationTag)}</text>
 
-  <!-- [01] PROFILE.IMG — Single-Pixel Assembly + Laser Scan -> HD Lock -->
+  <!-- [01] PROFILE.IMG — Dot -> Biometric Skeleton -> HD Portrait + Continuous Scanner -->
   <path d="${chamferPath(leftX, row1Y, leftW, pCardH, 14)}" fill="${theme.cardBgAlt}" stroke="url(#cardEdge)" stroke-width="1.1" />
   <g clip-path="url(#portraitClip)">
     <rect x="${pBoxX}" y="${pBoxY}" width="${pBoxW}" height="${pBoxH}" fill="#060A14" />
     <rect x="${pBoxX}" y="${pBoxY}" width="${pBoxW}" height="${pBoxH}" fill="url(#pixelGrid)" />
-    <!-- Single-pixel assembly layer -->
-    <g>
-      ${pixelAnim.rectsSvg}
-    </g>
-    <!-- Full crisp HD photo layer revealed after pixel formation -->
+    <!-- Dot -> Skeleton wireframe layer -->
+    ${profileAnim.svg}
+    <!-- Full crisp HD photo layer revealed after skeleton formation -->
     ${avatarDataUri ? `<image href="${avatarDataUri}" x="${pBoxX}" y="${pBoxY}" width="${pBoxW}" height="${pBoxH}" preserveAspectRatio="xMidYMin slice" class="hd-photo" />` : ""}
-    <!-- Laser scanning beam -->
-    <rect x="${pBoxX}" y="0" width="${pBoxW}" height="16" fill="url(#scanGrad)" class="scan-bar" />
+    <!-- Always-on continuous laser scanning line -->
+    <g class="scan-bar">
+      <rect x="${pBoxX}" y="0" width="${pBoxW}" height="22" fill="url(#scanGrad)" />
+      <line x1="${pBoxX}" y1="11" x2="${pBoxX + pBoxW}" y2="11" stroke="${theme.primary}" stroke-width="1.8" stroke-opacity="0.95" />
+      <line x1="${pBoxX + 24}" y1="11" x2="${pBoxX + pBoxW - 24}" y2="11" stroke="${theme.secondary}" stroke-width="1.1" stroke-opacity="0.9" />
+      <rect x="${pBoxX}" y="8" width="7" height="6" fill="${theme.secondary}" />
+      <rect x="${pBoxX + pBoxW - 7}" y="8" width="7" height="6" fill="${theme.secondary}" />
+    </g>
     <!-- Bottom scrim -->
     <rect x="${pBoxX}" y="${pBoxY}" width="${pBoxW}" height="${pBoxH}" fill="url(#scrimGrad)" />
   </g>
-  <path d="${chamferPath(pBoxX + 10, pBoxY + 10, 128, 22, 5)}" fill="${theme.bg}" fill-opacity="0.86" stroke="${theme.primary}" stroke-opacity="0.6" stroke-width="0.9" />
-  <text x="${pBoxX + 74}" y="${pBoxY + 24.5}" text-anchor="middle" fill="${theme.primary}" font-family="${FONT_MONO}" font-size="10" font-weight="700" letter-spacing="1.1">PIXEL.SCAN // HD</text>
+  <path d="${chamferPath(pBoxX + 10, pBoxY + 10, 138, 22, 5)}" fill="${theme.bg}" fill-opacity="0.86" stroke="${theme.primary}" stroke-opacity="0.6" stroke-width="0.9" />
+  <text x="${pBoxX + 79}" y="${pBoxY + 24.5}" text-anchor="middle" fill="${theme.primary}" font-family="${FONT_MONO}" font-size="10" font-weight="700" letter-spacing="1.1">BIO.SCAN // LIVE</text>
   <text x="${pBoxX + 14}" y="${pBoxY + pBoxH - 32}" fill="${theme.text}" font-family="${FONT_MONO}" font-size="16" font-weight="800" letter-spacing="1.2">${escapeXml(config.profile?.name || "JRAM")}</text>
   <text x="${pBoxX + 14}" y="${pBoxY + pBoxH - 14}" fill="${theme.secondary}" font-family="${FONT_MONO}" font-size="11" font-weight="600">${escapeXml(config.tagline || "Creating Beyond Limits.")}</text>
   ${chamferBrackets(leftX, row1Y, leftW, pCardH, 16, theme.primary, theme.secondary)}
