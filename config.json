@@ -1,0 +1,90 @@
+{
+  "username": "Jram-Offi",
+  "headerRight": "Jram-Offi.connect@github",
+  "avatarPath": "assets/avatar.jpg",
+  "profile": {
+    "name": "JRAM OFFI",
+    "subtitle": "Full-Stack Developer & Creator",
+    "initials": "JO"
+  },
+  "systemInfoGroups": [
+    [
+      { "key": "Subject", "value": "Jram Offi" },
+      { "key": "Role", "value": "Full-Stack Web Developer" },
+      { "key": "Also", "value": "UI/UX Designer & Builder" },
+      { "key": "Focus", "value": "Modern Web Apps & Automation" },
+      { "key": "Education", "value": "Computer Science & Engineering" },
+      { "key": "ToolChain", "value": "Next.js, React, Node.js, TypeScript" }
+    ],
+    [
+      { "key": "Core.Lang", "value": "TypeScript, JavaScript, Python, SQL" },
+      { "key": "Core.Front", "value": "React, Next.js, Tailwind CSS, GSAP" },
+      { "key": "Core.Backend", "value": "Node.js, Express, FastAPI, REST APIs" },
+      { "key": "Core.Database", "value": "PostgreSQL, MySQL, MongoDB, Redis" },
+      { "key": "Core.Infra", "value": "AWS, Docker, Git, GitHub Actions" }
+    ],
+    [
+      { "key": "Grid.GitHub", "value": "github.com/Jram-Offi" },
+      { "key": "Grid.Web", "value": "your-portfolio.com" }
+    ]
+  ],
+  "socialButtons": [
+    {
+      "icon": "github",
+      "label": "@Jram-Offi",
+      "actionText": "FOLLOW",
+      "url": "https://github.com/Jram-Offi"
+    },
+    {
+      "icon": "globe",
+      "label": "your-portfolio.com",
+      "actionText": "VISIT",
+      "url": "https://github.com/Jram-Offi"
+    }
+  ],
+  "highlightsTitle": "CERTIFIED",
+  "highlights": [
+    "Full-Stack Web Application Architecture",
+    "Cloud & Containerized Deployments",
+    "UI Engineering & Performance Optimization"
+  ],
+  "about": {
+    "bio": "Hi, I'm Jram. I build fast, interactive web applications and scalable backend systems. Focused on clean architecture, smooth user experiences, and shipping reliable software.",
+    "principlesTitle": "PRINCIPLES",
+    "principles": [
+      "Clean design and fast performance, together",
+      "Ship real products, iterate with clarity",
+      "Automate workflows and keep code maintainable"
+    ]
+  },
+  "profileData": [
+    { "key": "Based", "value": "India" },
+    { "key": "Focus", "value": "Full-Stack & Automation" },
+    { "key": "Craft", "value": "Web Apps, APIs, UI Motion" },
+    { "key": "GitHub", "value": "github.com/Jram-Offi" },
+    { "key": "Portfolio", "value": "your-portfolio.com" },
+    { "key": "Contact", "value": "your-email@example.com" }
+  ],
+  "stackStream": {
+    "row1": [
+      { "name": "TypeScript", "badge": "TS", "accent": "#3178c6" },
+      { "name": "JavaScript", "badge": "JS", "accent": "#eab308", "highlight": true },
+      { "name": "React", "badge": "RE", "accent": "#38bdf8" },
+      { "name": "Next.js", "badge": "NX", "accent": "#e2e8f0" },
+      { "name": "Node.js", "badge": "ND", "accent": "#22c55e" },
+      { "name": "Tailwind", "badge": "TW", "accent": "#06b6d4" }
+    ],
+    "row2": [
+      { "name": "Python", "badge": "PY", "accent": "#3b82f6" },
+      { "name": "PostgreSQL", "badge": "PG", "accent": "#60a5fa" },
+      { "name": "MySQL", "badge": "MY", "accent": "#38bdf8" },
+      { "name": "MongoDB", "badge": "MG", "accent": "#10b981" },
+      { "name": "AWS", "badge": "AWS", "accent": "#f97316", "highlight": true },
+      { "name": "Docker", "badge": "DK", "accent": "#0ea5e9" }
+    ]
+  },
+  "footerLinks": [
+    { "label": "GitHub @Jram-Offi", "url": "https://github.com/Jram-Offi" },
+    { "label": "Portfolio", "url": "https://github.com/Jram-Offi" }
+  ]
+}
