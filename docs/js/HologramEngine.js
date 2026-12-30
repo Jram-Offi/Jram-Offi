@@ -32,7 +32,7 @@ export class HologramEngine {
     this.currentYaw = 0.0;
     this.targetPitch = 0.04;
     this.currentPitch = 0.04;
-    this.targetDistance = this.embedMode ? 3.25 : 3.65;
+    this.targetDistance = this.embedMode ? 3.10 : 3.50;
     this.currentDistance = this.targetDistance;
     this.parallaxX = 0;
     this.parallaxY = 0;
@@ -137,15 +137,15 @@ export class HologramEngine {
       normals[i3 + 1] = ny[i];
       normals[i3 + 2] = nz[i];
 
-      // Full 3D surrounding void distribution (left, right, top, bottom, front, back)
+      // Full 3D surrounding void distribution kept well within camera frustum (left, right, top, bottom, front, back)
       const theta = rand() * Math.PI * 2;
       const cosPhi = rand() * 2 - 1;
       const sinPhi = Math.sqrt(Math.max(0, 1 - cosPhi * cosPhi));
-      const radius = 1.9 + Math.pow(rand(), 0.72) * 3.1;
+      const radius = 1.15 + Math.pow(rand(), 0.78) * 1.85;
 
-      voidPositions[i3] = radius * sinPhi * Math.cos(theta) * 1.25;
-      voidPositions[i3 + 1] = radius * cosPhi * 0.92 - 0.12;
-      voidPositions[i3 + 2] = radius * sinPhi * Math.sin(theta) * 1.15;
+      voidPositions[i3] = radius * sinPhi * Math.cos(theta) * 1.18;
+      voidPositions[i3 + 1] = radius * cosPhi * 0.88 - 0.10;
+      voidPositions[i3 + 2] = radius * sinPhi * Math.sin(theta) * 1.05;
 
       // Central face landmarks assemble slightly earlier than outer void edges
       const centerBias = Math.min(1, Math.hypot(x[i], y[i]) / 1.55);
@@ -174,7 +174,7 @@ export class HologramEngine {
       uScanY: { value: 1.0 },
       uScanIntensity: { value: 0 },
       uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, 2) },
-      uPointScale: { value: this.embedMode ? 1.15 : 1.0 },
+      uPointScale: { value: this.embedMode ? 0.52 : 0.95 },
       uDistortion: { value: 1.0 },
     };
 
@@ -268,7 +268,7 @@ export class HologramEngine {
     const h = this.container.clientHeight || window.innerHeight;
     this.composer = new EffectComposer(this.renderer);
     this.renderPass = new RenderPass(this.scene, this.camera);
-    this.bloomPass = new UnrealBloomPass(new THREE.Vector2(w, h), 0.38, 0.34, 0.28);
+    this.bloomPass = new UnrealBloomPass(new THREE.Vector2(w, h), 0.22, 0.20, 0.65);
     this.outputPass = new OutputPass();
 
     this.composer.addPass(this.renderPass);

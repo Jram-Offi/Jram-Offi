@@ -174,8 +174,8 @@ async function main() {
       throw new Error(`Browser runtime error: ${JSON.stringify(exceptions[0])}`);
     }
 
-    // Capture 96 frames across the full 22.5s 5-phase lifecycle
-    const totalFrames = 96;
+    // Capture 72 frames across the full 22.5s 5-phase lifecycle
+    const totalFrames = 72;
     const cycleTotal = 22.5;
     for (let i = 0; i < totalFrames; i++) {
       const cycleT = (i / totalFrames) * cycleTotal;
@@ -206,11 +206,11 @@ async function main() {
       await new Promise((r) => setTimeout(r, 900));
       for (const [tag, cyc] of [
         ["phase1_void", 1.2],
-        ["phase2_attract", 4.8],
+        ["phase2_attract", 5.2],
         ["phase3_reconstruct", 8.5],
-        ["phase4_front", 10.2],
+        ["phase4_front", 9.8],
         ["phase4_side", 12.1],
-        ["phase5_dissolve", 20.1],
+        ["phase5_dissolve", 19.8],
       ]) {
         await cdp.send("Runtime.evaluate", {
           expression: `window.__HOLO_DEBUG__.setFrame(${cyc}, ${cyc})`,
@@ -229,7 +229,12 @@ async function main() {
   } finally {
     browser.kill();
     server.close();
-    fs.rmSync(userDataDir, { recursive: true, force: true });
+    await new Promise((r) => setTimeout(r, 400));
+    try {
+      fs.rmSync(userDataDir, { recursive: true, force: true });
+    } catch {
+      // Ignore transient Windows file lock on headless profile cleanup
+    }
   }
 }
 

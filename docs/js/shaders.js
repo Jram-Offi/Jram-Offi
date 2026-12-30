@@ -70,37 +70,38 @@ export const HOLOGRAM_VERTEX_SHADER = /* glsl */ `
 
     vec3 basePos = mix(voidPos, assembledPos, formEase) + swirlOffset * (1.0 - formEase * 0.92);
 
-    // 3. PHASE 05: Organic particle dissolution scattering back outward into 3D space
-    float dissSpan = 0.58;
+    // 3. PHASE 05: Organic particle dissolution breaking apart naturally into 3D space
+    float dissSpan = 0.66;
     float localDiss = clamp((uDissolveProgress - (1.0 - stagger) * (1.0 - dissSpan)) / dissSpan, 0.0, 1.0);
-    float dissEase = easeOutCubic(localDiss);
+    float dissEase = easeInOutCubic(localDiss);
 
-    vec3 scatterDir = normalize(aNormal + vec3(cos(swirlAngle) * 0.75, 0.35 + (stagger - 0.5) * 0.9, sin(swirlAngle) * 0.75));
-    vec3 dissTarget = voidPos + scatterDir * (0.65 + swirlRadius * 0.55);
-    vec3 finalPos = mix(basePos, dissTarget, dissEase);
+    vec3 scatterDir = normalize(aNormal + vec3(cos(swirlAngle) * 0.65, 0.28 + (stagger - 0.5) * 0.75, sin(swirlAngle) * 0.65));
+    vec3 dissArc = scatterDir * (sin(dissEase * PI) * (0.45 + swirlRadius * 0.35));
+    vec3 finalPos = mix(basePos, voidPos, dissEase) + dissArc;
 
     // View-space & normal-facing occlusion fade so 360-degree rotation remains clean
     vec4 mvPosition = modelViewMatrix * vec4(finalPos, 1.0);
     vec3 viewNormal = normalize(normalMatrix * aNormal);
-    float viewFacing = smoothstep(-0.34, 0.36, viewNormal.z);
-    float normalFactor = mix(mix(1.0, 0.10, formEase * (1.0 - dissEase)), 1.0, viewFacing);
+    float viewFacing = smoothstep(-0.28, 0.36, viewNormal.z);
+    float normalFactor = mix(mix(1.0, 0.06, formEase * (1.0 - dissEase)), 1.0, viewFacing);
 
     // Depth-based atmospheric brightness
-    float depthFade = clamp(1.35 - (-mvPosition.z) * 0.13, 0.42, 1.08);
+    float depthFade = clamp(1.22 - (-mvPosition.z) * 0.12, 0.42, 1.05);
 
-    // Void particles twinkle softly; reconstructed facial points shine with anatomical lum
-    float voidGlow = 0.32 + 0.38 * (0.5 + 0.5 * sin(uTime * 2.1 * driftSpeed + swirlAngle * 6.0));
-    float lum = mix(voidGlow, aProps.x, formEase * (1.0 - dissEase * 0.85));
+    // Void particles twinkle softly; reconstructed face keeps crisp dark-to-cyan contrast (no whiteout)
+    float voidGlow = 0.24 + 0.26 * (0.5 + 0.5 * sin(uTime * 2.1 * driftSpeed + swirlAngle * 6.0));
+    float faceLum = pow(aProps.x, 1.35) * 0.62;
+    float lum = mix(voidGlow, faceLum, formEase * (1.0 - dissEase * 0.78));
 
     vScanGlow = scanWave * holoAlive;
     vFacing = viewFacing;
     vColorMix = aProps.z;
-    vAlpha = clamp((lum * normalFactor * depthFade) + vScanGlow * 0.45, 0.04, 1.0);
+    vAlpha = clamp((lum * normalFactor * depthFade) + vScanGlow * 0.22, 0.02, 0.68);
 
-    // Point sizing: compact razor-sharp facial points + gentle scan expansion
-    float baseSize = mix(1.15, aProps.y, formEase * (1.0 - dissEase * 0.7));
+    // Point sizing: compact razor-sharp pinpoints so facial features never blur together
+    float baseSize = mix(0.95, aProps.y * 0.95, formEase * (1.0 - dissEase * 0.6));
     float distScale = (285.0 / max(1.0, -mvPosition.z));
-    gl_PointSize = clamp(baseSize * uPointScale * uPixelRatio * distScale * (1.0 + vScanGlow * 0.32) * 0.011, 1.2, 11.5);
+    gl_PointSize = clamp(baseSize * uPointScale * uPixelRatio * distScale * (1.0 + vScanGlow * 0.22) * 0.014, 1.2, 4.6);
     gl_Position = projectionMatrix * mvPosition;
   }
 `;
@@ -116,9 +117,9 @@ export const HOLOGRAM_FRAGMENT_SHADER = /* glsl */ `
     float r2 = dot(uv, uv);
     if (r2 > 1.0) discard;
 
-    // Crisp luminous core + soft volumetric halo
-    float core = exp(-r2 * 5.2);
-    float halo = pow(1.0 - sqrt(r2), 2.3) * 0.42;
+    // Tight pinpoint core + delicate micro-halo
+    float core = exp(-r2 * 6.2);
+    float halo = pow(1.0 - sqrt(r2), 3.0) * 0.16;
     float intensity = core + halo;
 
     vec3 electricCyan = vec3(0.0, 0.851, 1.0);    // #00D9FF
@@ -130,12 +131,12 @@ export const HOLOGRAM_FRAGMENT_SHADER = /* glsl */ `
     float isGold = smoothstep(0.82, 0.94, vColorMix);
     baseColor = mix(baseColor, goldAmber, isGold);
 
-    // Scanner intersection highlight (subtle cyan-white with gold rim sparkle)
-    vec3 scanTint = mix(hotWhite, goldAmber, 0.28);
-    vec3 finalColor = mix(baseColor, scanTint, clamp(vScanGlow * 0.72, 0.0, 0.75));
+    // Scanner intersection highlight (controlled cyan-white with gold sparkle)
+    vec3 scanTint = mix(hotWhite, goldAmber, 0.32);
+    vec3 finalColor = mix(baseColor, scanTint, clamp(vScanGlow * 0.55, 0.0, 0.6));
 
     float alpha = intensity * vAlpha;
-    gl_FragColor = vec4(finalColor * (0.85 + vScanGlow * 0.45), alpha);
+    gl_FragColor = vec4(finalColor * (0.72 + vScanGlow * 0.32), alpha);
   }
 `;
 
@@ -154,8 +155,8 @@ export const AMBIENT_VERTEX_SHADER = /* glsl */ `
 
     vec4 mvPos = modelViewMatrix * vec4(p, 1.0);
     float fadeY = smoothstep(1.8, 1.1, abs(p.y));
-    vAlpha = (0.22 + 0.35 * (0.5 + 0.5 * sin(uTime * 1.9 + aPhase * 12.0))) * fadeY;
-    gl_PointSize = clamp(aSize * uPixelRatio * (180.0 / max(1.0, -mvPos.z)), 1.0, 5.0);
+    vAlpha = (0.10 + 0.16 * (0.5 + 0.5 * sin(uTime * 1.9 + aPhase * 12.0))) * fadeY;
+    gl_PointSize = clamp(aSize * uPixelRatio * (48.0 / max(1.0, -mvPos.z)), 1.0, 2.4);
     gl_Position = projectionMatrix * mvPos;
   }
 `;

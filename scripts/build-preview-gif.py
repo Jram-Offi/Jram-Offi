@@ -84,7 +84,7 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--frames-dir", type=Path, required=True)
     parser.add_argument("--out", type=Path, default=ROOT / "assets" / "hologram-preview.gif")
-    parser.add_argument("--fps", type=int, default=14)
+    parser.add_argument("--fps", type=int, default=11)
     args = parser.parse_args()
 
     frame_paths = sorted(args.frames_dir.glob("frame_*.png"))
@@ -101,8 +101,8 @@ def main() -> None:
         canvas = Image.new("RGBA", (324, 384), (8, 11, 18, 255))
         canvas.alpha_composite(raw, (12, 12))
         canvas = Image.alpha_composite(canvas, hud_overlay)
-        # Quantize cleanly for sharp dark-mode GIF without banding
-        q = canvas.convert("RGB").quantize(colors=128, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.FLOYDSTEINBERG)
+        # Quantize cleanly for crisp dark-mode GIF well under GitHub 5MB limit
+        q = canvas.convert("RGB").quantize(colors=96, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.FLOYDSTEINBERG)
         composed_frames.append(q)
 
     args.out.parent.mkdir(parents=True, exist_ok=True)
