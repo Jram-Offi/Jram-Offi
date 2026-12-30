@@ -82,124 +82,407 @@ function resolveAvatarDataUri(configuredPath) {
   return null;
 }
 
-function cornerBrackets(x, y, w, h, len = 16, color = "#22d3ee") {
+function loadAvatarPixels(configuredPath) {
+  const abs = path.resolve(rootDir, configuredPath || "assets/avatar-pixels.json");
+  if (!fs.existsSync(abs)) return null;
+  try {
+    return JSON.parse(fs.readFileSync(abs, "utf8"));
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Generates an octagonal/chamfered sci-fi tactical panel SVG path.
+ */
+function chamferPath(x, y, w, h, cut = 14) {
+  const c = Math.min(cut, w / 3, h / 3);
+  return [
+    `M ${x + c} ${y}`,
+    `L ${x + w - c} ${y}`,
+    `L ${x + w} ${y + c}`,
+    `L ${x + w} ${y + h - c}`,
+    `L ${x + w - c} ${y + h}`,
+    `L ${x + c} ${y + h}`,
+    `L ${x} ${y + h - c}`,
+    `L ${x} ${y + c}`,
+    "Z",
+  ].join(" ");
+}
+
+function chamferBrackets(x, y, w, h, len = 16, primary = "#00A3FF", secondary = "#FFB547") {
   const x2 = x + w;
   const y2 = y + h;
   return [
-    `<path d="M ${x} ${y + len} L ${x} ${y} L ${x + len} ${y}" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="square" />`,
-    `<path d="M ${x2 - len} ${y} L ${x2} ${y} L ${x2} ${y + len}" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="square" />`,
-    `<path d="M ${x} ${y2 - len} L ${x} ${y2} L ${x + len} ${y2}" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="square" />`,
-    `<path d="M ${x2 - len} ${y2} L ${x2} ${y2} L ${x2} ${y2 - len}" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="square" />`,
+    `<path d="M ${x} ${y + len} L ${x} ${y} L ${x + len} ${y}" fill="none" stroke="${primary}" stroke-width="2" />`,
+    `<path d="M ${x2 - len} ${y} L ${x2} ${y} L ${x2} ${y + len}" fill="none" stroke="${secondary}" stroke-width="2" />`,
+    `<path d="M ${x} ${y2 - len} L ${x} ${y2} L ${x + len} ${y2}" fill="none" stroke="${secondary}" stroke-width="2" />`,
+    `<path d="M ${x2 - len} ${y2} L ${x2} ${y2} L ${x2} ${y2 - len}" fill="none" stroke="${primary}" stroke-width="2" />`,
   ].join("\n    ");
 }
 
-function renderDottedRows(rows, { xKey, xValue, startY, rowGap = 22, lineGap = 17, maxValChars = 54 }) {
+function renderDottedRows(
+  rows,
+  { xKey, xValue, startY, rowGap = 21, lineGap = 16, maxValChars = 60, keyColor = "#00A3FF", textColor = "#E8EDF5" }
+) {
   const elements = [];
   let y = startY;
 
   for (const item of rows) {
     const key = String(item.key ?? "");
     const valueLines = wrapText(item.value ?? "", maxValChars);
-    const estKeyWidth = Math.max(24, key.length * 7.6);
+    const estKeyWidth = Math.max(24, key.length * 7.4);
     const dotStart = Math.min(xValue - 14, xKey + estKeyWidth + 10);
     const dotEnd = xValue - 10;
 
     elements.push(
-      `<text x="${xKey}" y="${y}" fill="#60a5fa" font-family="${FONT_MONO}" font-size="12.5" font-weight="500">${escapeXml(key)}</text>`
+      `<text x="${xKey}" y="${y}" fill="${keyColor}" font-family="${FONT_MONO}" font-size="12" font-weight="600">${escapeXml(key)}</text>`
     );
 
     if (dotEnd > dotStart + 6) {
       elements.push(
-        `<line x1="${dotStart.toFixed(1)}" y1="${y - 4}" x2="${dotEnd.toFixed(1)}" y2="${y - 4}" stroke="#475569" stroke-width="1.4" stroke-dasharray="1.2 5.5" stroke-linecap="round" />`
+        `<line x1="${dotStart.toFixed(1)}" y1="${y - 4}" x2="${dotEnd.toFixed(1)}" y2="${y - 4}" stroke="#334155" stroke-width="1.4" stroke-dasharray="1.2 5.2" stroke-linecap="round" />`
       );
     }
 
     valueLines.forEach((line, idx) => {
       const ly = y + idx * lineGap;
       elements.push(
-        `<text x="${xValue}" y="${ly}" fill="#e2e8f0" font-family="${FONT_MONO}" font-size="12.5">${escapeXml(line)}</text>`
+        `<text x="${xValue}" y="${ly}" fill="${textColor}" font-family="${FONT_MONO}" font-size="12">${escapeXml(line)}</text>`
       );
     });
 
-    y += Math.max(rowGap, valueLines.length * lineGap + 6);
+    y += Math.max(rowGap, valueLines.length * lineGap + 5);
   }
 
   return { svg: elements.join("\n    "), endY: y };
 }
 
-function renderCodeParticleCloud(cx, cy) {
-  // Deterministic PRNG so regenerated SVGs remain clean and stable across runs.
-  let seed = 42197;
+function samplePolylinePoints(segments, targetCount, jitter = 1.6, seedInit = 9187) {
+  let seed = seedInit;
   const rand = () => {
     seed = (seed * 1664525 + 1013904223) >>> 0;
     return seed / 4294967296;
   };
 
-  const segments = [
-    // "<" chevron
-    [-92, 0, -44, -38],
-    [-92, 0, -44, 38],
-    // "/" slash
-    [-18, 52, 18, -52],
-    // ">" chevron
-    [92, 0, 44, -38],
-    [92, 0, 44, 38],
+  const lengths = segments.map(([x1, y1, x2, y2]) => Math.hypot(x2 - x1, y2 - y1));
+  const totalLen = lengths.reduce((a, b) => a + b, 0) || 1;
+
+  const pts = [];
+  segments.forEach(([x1, y1, x2, y2], idx) => {
+    const share = Math.max(1, Math.round((lengths[idx] / totalLen) * targetCount));
+    for (let i = 0; i < share; i++) {
+      const t = share === 1 ? 0.5 : i / (share - 1);
+      pts.push({
+        x: x1 + (x2 - x1) * t + (rand() - 0.5) * jitter * 2,
+        y: y1 + (y2 - y1) * t + (rand() - 0.5) * jitter * 2,
+      });
+    }
+  });
+
+  while (pts.length < targetCount) {
+    const base = pts[pts.length % Math.max(1, pts.length)] || { x: 0, y: 0 };
+    pts.push({ x: base.x + (rand() - 0.5) * 3, y: base.y + (rand() - 0.5) * 3 });
+  }
+  return pts.slice(0, targetCount);
+}
+
+/**
+ * Generates 6-stage morphing particle keyframes:
+ * </> -> >_ -> { } -> AI / NEURAL -> ∞ -> JRAM
+ */
+function buildVisualMapAnimation(cx, cy, labelY, primary, secondary, textWhite) {
+  const N = 168;
+
+  // Stage 1: </>
+  const s1 = samplePolylinePoints(
+    [
+      [-86, 0, -44, -34],
+      [-86, 0, -44, 34],
+      [-15, 44, 15, -44],
+      [86, 0, 44, -34],
+      [86, 0, 44, 34],
+    ],
+    N,
+    2.8,
+    101
+  );
+
+  // Stage 2: >_
+  const s2 = samplePolylinePoints(
+    [
+      [-68, -36, -16, 0],
+      [-68, 36, -16, 0],
+      [4, 36, 72, 36],
+      [4, 32, 72, 32],
+    ],
+    N,
+    2.4,
+    202
+  );
+
+  // Stage 3: { }
+  const s3 = samplePolylinePoints(
+    [
+      [-34, -44, -54, -38],
+      [-54, -38, -54, -10],
+      [-54, -10, -72, 0],
+      [-72, 0, -54, 10],
+      [-54, 10, -54, 38],
+      [-54, 38, -34, 44],
+      [34, -44, 54, -38],
+      [54, -38, 54, -10],
+      [54, -10, 72, 0],
+      [72, 0, 54, 10],
+      [54, 10, 54, 38],
+      [54, 38, 34, 44],
+      [-8, 0, 8, 0],
+    ],
+    N,
+    2.1,
+    303
+  );
+
+  // Stage 4: AI / NEURAL network
+  const inNodes = [
+    [-82, -32],
+    [-82, 0],
+    [-82, 32],
+  ];
+  const midNodes = [
+    [-8, -42],
+    [-8, -14],
+    [-8, 14],
+    [-8, 42],
+  ];
+  const outNodes = [
+    [76, -20],
+    [76, 20],
+  ];
+  const neuralSegs = [];
+  for (const [ax, ay] of inNodes) {
+    for (const [bx, by] of midNodes) {
+      neuralSegs.push([ax, ay, bx, by]);
+    }
+  }
+  for (const [ax, ay] of midNodes) {
+    for (const [bx, by] of outNodes) {
+      neuralSegs.push([ax, ay, bx, by]);
+    }
+  }
+  const s4 = samplePolylinePoints(neuralSegs, N, 1.5, 404);
+  // Pin first 18 particles tightly around the 9 neural hub nodes for crisp focal points
+  const hubs = [...inNodes, ...midNodes, ...outNodes];
+  for (let i = 0; i < 18; i++) {
+    const h = hubs[i % hubs.length];
+    s4[i] = { x: h[0] + (i % 2 === 0 ? -1.5 : 1.5), y: h[1] + (i < 9 ? -1.5 : 1.5) };
+  }
+
+  // Stage 5: ∞ Lemniscate infinity curve
+  const s5 = [];
+  for (let i = 0; i < N; i++) {
+    const t = (i / N) * Math.PI * 2;
+    const denom = 1 + Math.sin(t) * Math.sin(t);
+    const x = (90 * Math.cos(t)) / denom;
+    const y = ((90 * Math.sin(t) * Math.cos(t)) / denom) * 1.35;
+    const jitter = (i % 3) - 1;
+    s5.push({ x: x + jitter * 1.4, y: y + jitter * 1.4 });
+  }
+
+  // Stage 6: JRAM
+  const s6 = samplePolylinePoints(
+    [
+      // J
+      [-94, -28, -64, -28],
+      [-74, -28, -74, 20],
+      [-74, 20, -84, 30],
+      [-84, 30, -96, 20],
+      // R
+      [-48, 30, -48, -28],
+      [-48, -28, -22, -28],
+      [-22, -28, -18, -14],
+      [-18, -14, -24, 0],
+      [-24, 0, -48, 0],
+      [-34, 0, -16, 30],
+      // A
+      [0, 30, 18, -28],
+      [18, -28, 36, 30],
+      [6, 8, 30, 8],
+      // M
+      [54, 30, 54, -28],
+      [54, -28, 74, 6],
+      [74, 6, 94, -28],
+      [94, -28, 94, 30],
+    ],
+    N,
+    1.5,
+    606
+  );
+
+  const palette = [primary, primary, primary, "#38BDF8", secondary, secondary, textWhite];
+  const cssRules = [];
+  const circles = [];
+
+  for (let i = 0; i < N; i++) {
+    const p1 = s1[i];
+    const p2 = s2[i];
+    const p3 = s3[i];
+    const p4 = s4[i];
+    const p5 = s5[i];
+    const p6 = s6[i];
+
+    cssRules.push(
+      `@keyframes vm${i}{` +
+        `0%,10%{transform:translate(${(cx + p1.x).toFixed(1)}px,${(cy + p1.y).toFixed(1)}px)}` +
+        `17%,27%{transform:translate(${(cx + p2.x).toFixed(1)}px,${(cy + p2.y).toFixed(1)}px)}` +
+        `33%,43%{transform:translate(${(cx + p3.x).toFixed(1)}px,${(cy + p3.y).toFixed(1)}px)}` +
+        `50%,60%{transform:translate(${(cx + p4.x).toFixed(1)}px,${(cy + p4.y).toFixed(1)}px)}` +
+        `67%,77%{transform:translate(${(cx + p5.x).toFixed(1)}px,${(cy + p5.y).toFixed(1)}px)}` +
+        `83%,93%{transform:translate(${(cx + p6.x).toFixed(1)}px,${(cy + p6.y).toFixed(1)}px)}` +
+        `100%{transform:translate(${(cx + p1.x).toFixed(1)}px,${(cy + p1.y).toFixed(1)}px)}}`
+    );
+
+    const r = i < 18 ? "2.4" : (1.35 + (i % 4) * 0.35).toFixed(2);
+    const col = palette[i % palette.length];
+    circles.push(`<circle cx="0" cy="0" r="${r}" fill="${col}" style="animation:vm${i} 18s ease-in-out infinite" />`);
+  }
+
+  const labels = [
+    "[01/06] CODE // </>",
+    "[02/06] CLI // >_",
+    "[03/06] ARCH // { }",
+    "[04/06] AI // NEURAL",
+    "[05/06] SCALE // ∞",
+    "[06/06] LEAD // JRAM",
+  ];
+  const labelRules = [];
+  const labelNodes = [];
+
+  labels.forEach((lbl, idx) => {
+    const start = idx * 16.66;
+    const holdEnd = start + 10.5;
+    const fadeOut = start + 14.5;
+    if (idx === 0) {
+      labelRules.push(
+        `@keyframes vml0{0%,10.5%{opacity:1}14.5%,93%{opacity:0}96.5%,100%{opacity:1}}`
+      );
+    } else {
+      labelRules.push(
+        `@keyframes vml${idx}{0%,${Math.max(0, start - 2).toFixed(1)}%{opacity:0}` +
+          `${start.toFixed(1)}%,${holdEnd.toFixed(1)}%{opacity:1}` +
+          `${fadeOut.toFixed(1)}%,100%{opacity:0}}`
+      );
+    }
+    labelNodes.push(
+      `<text x="${cx}" y="${labelY}" text-anchor="middle" fill="${idx >= 3 ? secondary : primary}" font-family="${FONT_MONO}" font-size="11" font-weight="600" letter-spacing="1.2" style="animation:vml${idx} 18s linear infinite">${escapeXml(lbl)}</text>`
+    );
+  });
+
+  return {
+    css: [...cssRules, ...labelRules].join("\n      "),
+    particlesSvg: circles.join("\n    "),
+    labelsSvg: labelNodes.join("\n    "),
+  };
+}
+
+/**
+ * Generates the single-pixel mosaic assembly + laser scanning reveal for PROFILE.IMG.
+ */
+function buildPixelAssembly(boxX, boxY, boxW, boxH, pixelData) {
+  if (!pixelData || !Array.isArray(pixelData.colors)) {
+    return { css: "", rectsSvg: "" };
+  }
+
+  const cols = pixelData.cols || 30;
+  const rows = pixelData.rows || 36;
+  const cellW = boxW / cols;
+  const cellH = boxH / rows;
+  const drawW = (cellW - 0.8).toFixed(1);
+  const drawH = (cellH - 0.8).toFixed(1);
+
+  const scatterOffsets = [
+    [-44, -36],
+    [44, -32],
+    [-52, 10],
+    [52, 14],
+    [-36, 40],
+    [38, 36],
   ];
 
-  const palette = ["#a855f7", "#c084fc", "#e879f9", "#f472b6", "#38bdf8", "#818cf8"];
-  const dots = [];
+  const css = [
+    ...scatterOffsets.map(
+      ([dx, dy], idx) =>
+        `@keyframes pxFly${idx}{` +
+        `0%{opacity:0;transform:translate(${dx}px,${dy}px) scale(0.18)}` +
+        `5%{opacity:1;transform:translate(0,0) scale(1)}` +
+        `72%{opacity:1;transform:translate(0,0) scale(1)}` +
+        `78%,100%{opacity:0;transform:translate(${-dx * 0.6}px,${-dy * 0.6}px) scale(0.15)}}`
+    ),
+    `@keyframes scanBeam{` +
+      `0%{transform:translateY(${boxY - 14}px);opacity:0}` +
+      `3%{opacity:1}` +
+      `24%{transform:translateY(${boxY + boxH}px);opacity:1}` +
+      `26%{opacity:0}` +
+      `27%{transform:translateY(${boxY - 10}px);opacity:0}` +
+      `29%{opacity:0.95}` +
+      `35%{transform:translateY(${boxY + boxH}px);opacity:0}` +
+      `68%{transform:translateY(${boxY - 10}px);opacity:0}` +
+      `70%{opacity:0.85}` +
+      `76%{transform:translateY(${boxY + boxH}px);opacity:0}` +
+      `100%{transform:translateY(${boxY + boxH}px);opacity:0}}`,
+    `@keyframes hdReveal{` +
+      `0%,27%{opacity:0}` +
+      `34%,68%{opacity:1}` +
+      `73%,100%{opacity:0}}`,
+  ].join("\n      ");
 
-  for (const [x1, y1, x2, y2] of segments) {
-    const steps = 68;
-    for (let i = 0; i <= steps; i++) {
-      const t = i / steps;
-      const bx = x1 + (x2 - x1) * t;
-      const by = y1 + (y2 - y1) * t;
-      const count = 3;
-      for (let k = 0; k < count; k++) {
-        const px = cx + bx + (rand() - 0.5) * 18;
-        const py = cy + by + (rand() - 0.5) * 18;
-        const r = (1.1 + rand() * 1.8).toFixed(2);
-        const color = palette[Math.floor(rand() * palette.length)];
-        const group = Math.floor(rand() * 3) + 1;
-        dots.push(
-          `<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="${r}" fill="${color}" class="spark-${group}" />`
-        );
-      }
+  const rects = [];
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const idx = r * cols + c;
+      const hex = pixelData.colors[idx];
+      if (!hex) continue;
+      // Pseudo-random per-pixel jitter so pixels attach individually rather than solid bars
+      const jitter = ((c * 17 + r * 31) % 7) * 0.08;
+      const delay = ((r / Math.max(1, rows - 1)) * 2.55 + jitter).toFixed(2);
+      const flyIdx = (c * 5 + r * 3) % scatterOffsets.length;
+      const px = (boxX + c * cellW).toFixed(1);
+      const py = (boxY + r * cellH).toFixed(1);
+      rects.push(
+        `<rect x="${px}" y="${py}" width="${drawW}" height="${drawH}" rx="1.2" fill="${hex}" class="px" style="animation-name:pxFly${flyIdx};animation-delay:${delay}s" />`
+      );
     }
   }
 
-  return dots.join("\n    ");
+  return {
+    css,
+    rectsSvg: rects.join("\n      "),
+  };
 }
 
-function renderSocialIcon(kind, cx, cy) {
+function renderSocialIcon(kind, cx, cy, primary, secondary) {
   if (kind === "github") {
-    return `<circle cx="${cx}" cy="${cy}" r="11" fill="#1e293b" stroke="#6366f1" stroke-width="1.2" />
-    <path d="M ${cx} ${cy - 5} C ${cx - 3.2} ${cy - 5} ${cx - 5.5} ${cy - 2.6} ${cx - 5.5} ${cy + 0.5} C ${cx - 5.5} ${cy + 3} ${cx - 3.9} ${cy + 5.1} ${cx - 1.7} ${cy + 5.8} C ${cx - 1.4} ${cy + 5.9} ${cx - 1.3} ${cy + 5.7} ${cx - 1.3} ${cy + 5.5} L ${cx - 1.3} ${cy + 4.4} C ${cx - 2.9} ${cy + 4.7} ${cx - 3.2} ${cy + 3.7} ${cx - 3.2} ${cy + 3.7} C ${cx - 3.5} ${cy + 3.1} ${cx - 3.9} ${cy + 2.9} ${cx - 3.9} ${cy + 2.9} C ${cx - 4.4} ${cy + 2.5} ${cx - 3.8} ${cy + 2.5} ${cx - 3.8} ${cy + 2.5} C ${cx - 3.2} ${cy + 2.6} ${cx - 2.9} ${cy + 3.2} ${cx - 2.9} ${cy + 3.2} C ${cx - 2.4} ${cy + 4.1} ${cx - 1.5} ${cy + 3.8} ${cx - 1.2} ${cy + 3.7} C ${cx - 1.1} ${cy + 3.3} ${cx - 1} ${cy + 3.1} ${cx - 0.8} ${cy + 2.9} C ${cx - 2.1} ${cy + 2.8} ${cx - 3.4} ${cy + 2.3} ${cx - 3.4} ${cy + 0.1} C ${cx - 3.4} ${cy - 0.5} ${cx - 3.2} ${cy - 1} ${cx - 2.8} ${cy - 1.4} C ${cx - 2.9} ${cy - 1.6} ${cx - 3.1} ${cy - 2.2} ${cx - 2.7} ${cy - 3} C ${cx - 2.7} ${cy - 3} ${cx - 2.2} ${cy - 3.2} ${cx - 1.2} ${cy - 2.5} C ${cx - 0.8} ${cy - 2.6} ${cx - 0.4} ${cy - 2.7} ${cx} ${cy - 2.7} C ${cx + 0.4} ${cy - 2.7} ${cx + 0.8} ${cy - 2.6} ${cx + 1.2} ${cy - 2.5} C ${cx + 2.2} ${cy - 3.2} ${cx + 2.7} ${cy - 3} ${cx + 2.7} ${cy - 3} C ${cx + 3.1} ${cy - 2.2} ${cx + 2.9} ${cy - 1.6} ${cx + 2.8} ${cy - 1.4} C ${cx + 3.2} ${cy - 1} ${cx + 3.4} ${cy - 0.5} ${cx + 3.4} ${cy + 0.1} C ${cx + 3.4} ${cy + 2.3} ${cx + 2.1} ${cy + 2.8} ${cx + 0.8} ${cy + 2.9} C ${cx + 1} ${cy + 3.1} ${cx + 1.2} ${cy + 3.5} ${cx + 1.2} ${cy + 4.1} L ${cx + 1.2} ${cy + 5.5} C ${cx + 1.2} ${cy + 5.7} ${cx + 1.4} ${cy + 5.9} ${cx + 1.7} ${cy + 5.8} C ${cx + 3.9} ${cy + 5.1} ${cx + 5.5} ${cy + 3} ${cx + 5.5} ${cy + 0.5} C ${cx + 5.5} ${cy - 2.6} ${cx + 3.2} ${cy - 5} ${cx} ${cy - 5} Z" fill="#e2e8f0" />`;
+    return `<circle cx="${cx}" cy="${cy}" r="11" fill="#0B1120" stroke="${primary}" stroke-width="1.2" />
+    <path d="M ${cx} ${cy - 5} C ${cx - 3.2} ${cy - 5} ${cx - 5.5} ${cy - 2.6} ${cx - 5.5} ${cy + 0.5} C ${cx - 5.5} ${cy + 3} ${cx - 3.9} ${cy + 5.1} ${cx - 1.7} ${cy + 5.8} C ${cx - 1.4} ${cy + 5.9} ${cx - 1.3} ${cy + 5.7} ${cx - 1.3} ${cy + 5.5} L ${cx - 1.3} ${cy + 4.4} C ${cx - 2.9} ${cy + 4.7} ${cx - 3.2} ${cy + 3.7} ${cx - 3.2} ${cy + 3.7} C ${cx - 3.5} ${cy + 3.1} ${cx - 3.9} ${cy + 2.9} ${cx - 3.9} ${cy + 2.9} C ${cx - 4.4} ${cy + 2.5} ${cx - 3.8} ${cy + 2.5} ${cx - 3.8} ${cy + 2.5} C ${cx - 3.2} ${cy + 2.6} ${cx - 2.9} ${cy + 3.2} ${cx - 2.9} ${cy + 3.2} C ${cx - 2.4} ${cy + 4.1} ${cx - 1.5} ${cy + 3.8} ${cx - 1.2} ${cy + 3.7} C ${cx - 1.1} ${cy + 3.3} ${cx - 1} ${cy + 3.1} ${cx - 0.8} ${cy + 2.9} C ${cx - 2.1} ${cy + 2.8} ${cx - 3.4} ${cy + 2.3} ${cx - 3.4} ${cy + 0.1} C ${cx - 3.4} ${cy - 0.5} ${cx - 3.2} ${cy - 1} ${cx - 2.8} ${cy - 1.4} C ${cx - 2.9} ${cy - 1.6} ${cx - 3.1} ${cy - 2.2} ${cx - 2.7} ${cy - 3} C ${cx - 2.7} ${cy - 3} ${cx - 2.2} ${cy - 3.2} ${cx - 1.2} ${cy - 2.5} C ${cx - 0.8} ${cy - 2.6} ${cx - 0.4} ${cy - 2.7} ${cx} ${cy - 2.7} C ${cx + 0.4} ${cy - 2.7} ${cx + 0.8} ${cy - 2.6} ${cx + 1.2} ${cy - 2.5} C ${cx + 2.2} ${cy - 3.2} ${cx + 2.7} ${cy - 3} ${cx + 2.7} ${cy - 3} C ${cx + 3.1} ${cy - 2.2} ${cx + 2.9} ${cy - 1.6} ${cx + 2.8} ${cy - 1.4} C ${cx + 3.2} ${cy - 1} ${cx + 3.4} ${cy - 0.5} ${cx + 3.4} ${cy + 0.1} C ${cx + 3.4} ${cy + 2.3} ${cx + 2.1} ${cy + 2.8} ${cx + 0.8} ${cy + 2.9} C ${cx + 1} ${cy + 3.1} ${cx + 1.2} ${cy + 3.5} ${cx + 1.2} ${cy + 4.1} L ${cx + 1.2} ${cy + 5.5} C ${cx + 1.2} ${cy + 5.7} ${cx + 1.4} ${cy + 5.9} ${cx + 1.7} ${cy + 5.8} C ${cx + 3.9} ${cy + 5.1} ${cx + 5.5} ${cy + 3} ${cx + 5.5} ${cy + 0.5} C ${cx + 5.5} ${cy - 2.6} ${cx + 3.2} ${cy - 5} ${cx} ${cy - 5} Z" fill="#E8EDF5" />`;
   }
-  if (kind === "instagram") {
-    return `<rect x="${cx - 10}" y="${cy - 10}" width="20" height="20" rx="6" fill="none" stroke="#ec4899" stroke-width="1.6" />
-    <circle cx="${cx}" cy="${cy}" r="4.2" fill="none" stroke="#a855f7" stroke-width="1.5" />
-    <circle cx="${cx + 5.2}" cy="${cy - 5.2}" r="1.2" fill="#f472b6" />`;
-  }
-  return `<circle cx="${cx}" cy="${cy}" r="10" fill="none" stroke="#38bdf8" stroke-width="1.5" />
-  <ellipse cx="${cx}" cy="${cy}" rx="4.5" ry="10" fill="none" stroke="#38bdf8" stroke-width="1.1" />
-  <line x1="${cx - 10}" y1="${cy}" x2="${cx + 10}" y2="${cy}" stroke="#38bdf8" stroke-width="1.1" />`;
+  return `<circle cx="${cx}" cy="${cy}" r="11" fill="#0B1120" stroke="${secondary}" stroke-width="1.2" />
+  <circle cx="${cx}" cy="${cy}" r="6.5" fill="none" stroke="${secondary}" stroke-width="1.2" />
+  <ellipse cx="${cx}" cy="${cy}" rx="3" ry="6.5" fill="none" stroke="${secondary}" stroke-width="1" />
+  <line x1="${cx - 6.5}" y1="${cy}" x2="${cx + 6.5}" y2="${cy}" stroke="${secondary}" stroke-width="1" />`;
 }
 
-function buildMarqueeRow(items, y, minWidth = 960) {
-  const pillHeight = 38;
-  const pillGap = 14;
+function buildMarqueeRow(items, y, minWidth = 980) {
+  const pillHeight = 36;
+  const pillGap = 12;
   const expanded = [];
   let baseWidth = 0;
 
-  // Repeat sequence until one full cycle is wider than the visible viewport.
   while (baseWidth < minWidth) {
     for (const item of items) {
       const name = String(item.name ?? "");
       const badge = String(item.badge ?? name.slice(0, 2).toUpperCase());
-      const badgeW = Math.max(26, badge.length * 7.5 + 10);
-      const pillW = Math.round(18 + badgeW + 10 + name.length * 7.8 + 18);
+      const badgeW = Math.max(26, badge.length * 7.4 + 10);
+      const pillW = Math.round(16 + badgeW + 10 + name.length * 7.6 + 16);
       expanded.push({ ...item, name, badge, badgeW, pillW });
       baseWidth += pillW + pillGap;
     }
@@ -210,18 +493,18 @@ function buildMarqueeRow(items, y, minWidth = 960) {
     let cursorX = offsetX;
     const chunks = [];
     for (const item of expanded) {
-      const accent = item.accent || "#38bdf8";
-      const borderStroke = item.highlight ? accent : "rgba(148, 163, 184, 0.25)";
-      const fillBg = item.highlight ? "#111936" : "#0b1229";
-      const badgeTextColor = item.highlight ? "#090d1a" : "#e2e8f0";
-      const badgeFill = item.highlight ? accent : "rgba(56, 189, 248, 0.14)";
+      const accent = item.accent || "#00A3FF";
+      const borderStroke = item.highlight ? accent : "rgba(137, 147, 164, 0.28)";
+      const fillBg = item.highlight ? "#10192B" : "#0A101C";
+      const badgeTextColor = item.highlight ? "#080B12" : "#E8EDF5";
+      const badgeFill = item.highlight ? accent : "rgba(0, 163, 255, 0.14)";
 
       chunks.push(`
       <g transform="translate(${cursorX}, ${y})">
-        <rect x="0" y="0" width="${item.pillW}" height="${pillHeight}" rx="19" fill="${fillBg}" stroke="${borderStroke}" stroke-width="1.2" />
-        <rect x="10" y="8" width="${item.badgeW}" height="22" rx="6" fill="${badgeFill}" stroke="${accent}" stroke-opacity="0.55" stroke-width="0.8" />
-        <text x="${10 + item.badgeW / 2}" y="23" text-anchor="middle" fill="${badgeTextColor}" font-family="${FONT_MONO}" font-size="10.5" font-weight="700">${escapeXml(item.badge)}</text>
-        <text x="${10 + item.badgeW + 10}" y="23.5" fill="#e2e8f0" font-family="${FONT_SANS}" font-size="13" font-weight="600">${escapeXml(item.name)}</text>
+        <path d="${chamferPath(0, 0, item.pillW, pillHeight, 8)}" fill="${fillBg}" stroke="${borderStroke}" stroke-width="1.15" />
+        <rect x="9" y="7" width="${item.badgeW}" height="22" rx="4" fill="${badgeFill}" stroke="${accent}" stroke-opacity="0.6" stroke-width="0.8" />
+        <text x="${9 + item.badgeW / 2}" y="22" text-anchor="middle" fill="${badgeTextColor}" font-family="${FONT_MONO}" font-size="10.5" font-weight="700">${escapeXml(item.badge)}</text>
+        <text x="${9 + item.badgeW + 10}" y="22.5" fill="#E8EDF5" font-family="${FONT_SANS}" font-size="12.5" font-weight="600">${escapeXml(item.name)}</text>
       </g>`);
       cursorX += item.pillW + pillGap;
     }
@@ -235,232 +518,252 @@ function buildMarqueeRow(items, y, minWidth = 960) {
 }
 
 function generateSvg(config) {
-  const outerMargin = 16;
-  const winX = outerMargin;
-  const winY = outerMargin;
-  const winW = 1008;
-  const headerH = 48;
+  const theme = {
+    bg: config.theme?.bg || "#080B12",
+    cardBg: config.theme?.cardBg || "#0C111D",
+    cardBgAlt: config.theme?.cardBgAlt || "#0A0F1A",
+    primary: config.theme?.primary || "#00A3FF",
+    secondary: config.theme?.secondary || "#FFB547",
+    text: config.theme?.text || "#E8EDF5",
+    muted: config.theme?.muted || "#8993A4",
+  };
 
-  const leftX = 40;
-  const leftW = 332;
-  const rightX = 396;
-  const rightW = 604;
-  const topY = winY + headerH + 22; // 86
+  const totalW = 1080;
+  const outerX = 16;
+  const outerY = 16;
+  const outerW = 1048;
 
-  // Right column: SYSTEM.INFO + groups + social pills + highlights
-  let ry = topY + 14;
-  const sysLabelY = ry;
-  ry += 16;
-  const badgeY = ry;
-  ry += 48;
+  // Top Telemetry Header Bar
+  const navX = 28;
+  const navY = 26;
+  const navW = 1024;
+  const navH = 42;
 
-  const groupSvgs = [];
+  // Bento Grid Row 1
+  const row1Y = 82;
+  const leftX = 28;
+  const leftW = 324;
+  const rightX = 368;
+  const rightW = 684;
+
+  // [01] PROFILE.IMG
+  const pCardH = 384;
+  const pBoxX = leftX + 12;
+  const pBoxY = row1Y + 12;
+  const pBoxW = 300;
+  const pBoxH = 360;
+
+  // [03] SYSTEM.TELEMETRY
+  let ry = row1Y + 20;
+  const badgeRowY = ry;
+  ry += 44;
+
+  const sysGroupSvgs = [];
   const groups = config.systemInfoGroups || [];
   groups.forEach((group, idx) => {
     const res = renderDottedRows(group, {
-      xKey: rightX,
-      xValue: rightX + 146,
+      xKey: rightX + 22,
+      xValue: rightX + 138,
       startY: ry,
-      rowGap: 21,
-      lineGap: 16,
-      maxValChars: 56,
+      rowGap: 20,
+      lineGap: 15.5,
+      maxValChars: 65,
+      keyColor: theme.primary,
+      textColor: theme.text,
     });
-    groupSvgs.push(res.svg);
-    ry = res.endY + (idx < groups.length - 1 ? 10 : 8);
+    sysGroupSvgs.push(res.svg);
+    ry = res.endY + (idx < groups.length - 1 ? 8 : 6);
   });
 
-  // Social pills
-  const socialSvgs = [];
-  for (const btn of config.socialButtons || []) {
-    socialSvgs.push(`
+  // Two tactical quick-link pills side-by-side
+  const pillsY = ry + 4;
+  const pillW = (rightW - 44 - 14) / 2;
+  const socialSvgs = (config.socialButtons || []).slice(0, 2).map((btn, idx) => {
+    const bx = rightX + 22 + idx * (pillW + 14);
+    const accent = idx === 0 ? theme.secondary : theme.primary;
+    return `
       <g>
-        <rect x="${rightX}" y="${ry}" width="${rightW}" height="38" rx="19" fill="url(#pillGrad)" stroke="url(#pillBorder)" stroke-width="1.1" />
-        ${renderSocialIcon(btn.icon, rightX + 24, ry + 19)}
-        <text x="${rightX + 46}" y="${ry + 23.5}" fill="#e2e8f0" font-family="${FONT_MONO}" font-size="13">${escapeXml(btn.label)}</text>
-        <rect x="${rightX + rightW - 88}" y="${ry + 8}" width="74" height="22" rx="11" fill="rgba(56, 189, 248, 0.08)" stroke="rgba(148, 163, 184, 0.25)" stroke-width="0.9" />
-        <text x="${rightX + rightW - 51}" y="${ry + 22.5}" text-anchor="middle" fill="#cbd5e1" font-family="${FONT_MONO}" font-size="10.5" letter-spacing="1">${escapeXml(btn.actionText || "OPEN")}</text>
-      </g>`);
-    ry += 48;
-  }
-
-  // Highlights / Certified section
-  ry += 8;
-  const certTitleY = ry;
-  ry += 20;
-  const certLines = [];
-  for (const line of config.highlights || []) {
-    certLines.push(
-      `<text x="${rightX}" y="${ry}" fill="#38bdf8" font-family="${FONT_MONO}" font-size="12.5" font-weight="700">&gt;</text>
-       <text x="${rightX + 16}" y="${ry}" fill="#cbd5e1" font-family="${FONT_MONO}" font-size="12.5">${escapeXml(line)}</text>`
-    );
-    ry += 21;
-  }
-  const cursorY = ry + 2;
-  ry += 22;
-
-  // Left column: PROFILE.IMG + VISUAL.MAP (aligned to bottom of right column)
-  const profileImgH = 380;
-  const visualGap = 18;
-  const visualMapY = topY + profileImgH + visualGap;
-  const topBottomY = Math.max(ry, visualMapY + 250);
-  const visualMapH = topBottomY - visualMapY;
-
-  // Avatar inside PROFILE.IMG
-  const avatarDataUri = resolveAvatarDataUri(config.avatarPath);
-  const avatarInner = avatarDataUri
-    ? `<image href="${avatarDataUri}" x="${leftX + 10}" y="${topY + 10}" width="${leftW - 20}" height="${profileImgH - 20}" preserveAspectRatio="xMidYMin slice" clip-path="url(#avatarClip)" />`
-    : `<g clip-path="url(#avatarClip)">
-        <rect x="${leftX + 10}" y="${topY + 10}" width="${leftW - 20}" height="${profileImgH - 20}" fill="url(#avatarFallbackGrad)" />
-        <g opacity="0.16" stroke="#38bdf8" stroke-width="0.7">
-          <line x1="${leftX + 10}" y1="${topY + 80}" x2="${leftX + leftW - 10}" y2="${topY + 80}" />
-          <line x1="${leftX + 10}" y1="${topY + 160}" x2="${leftX + leftW - 10}" y2="${topY + 160}" />
-          <line x1="${leftX + 10}" y1="${topY + 240}" x2="${leftX + leftW - 10}" y2="${topY + 240}" />
-          <line x1="${leftX + 114}" y1="${topY + 10}" x2="${leftX + 114}" y2="${topY + profileImgH - 10}" />
-          <line x1="${leftX + 218}" y1="${topY + 10}" x2="${leftX + 218}" y2="${topY + profileImgH - 10}" />
-        </g>
-        <circle cx="${leftX + leftW / 2}" cy="${topY + 170}" r="76" fill="none" stroke="#38bdf8" stroke-opacity="0.35" stroke-width="1.5" stroke-dasharray="6 4" />
-        <circle cx="${leftX + leftW / 2}" cy="${topY + 170}" r="58" fill="rgba(15, 23, 42, 0.78)" stroke="#a855f7" stroke-opacity="0.75" stroke-width="1.8" />
-        <text x="${leftX + leftW / 2}" y="${topY + 183}" text-anchor="middle" fill="#e2e8f0" font-family="${FONT_MONO}" font-size="36" font-weight="700" letter-spacing="3">${escapeXml(config.profile?.initials || "DEV")}</text>
-        <text x="${leftX + leftW / 2}" y="${topY + 266}" text-anchor="middle" fill="#64748b" font-family="${FONT_MONO}" font-size="10.5">add assets/avatar.jpg</text>
+        <path d="${chamferPath(bx, pillsY, pillW, 36, 9)}" fill="#0A101C" stroke="${accent}" stroke-opacity="0.45" stroke-width="1.1" />
+        ${renderSocialIcon(btn.icon, bx + 24, pillsY + 18, theme.primary, theme.secondary)}
+        <text x="${bx + 44}" y="${pillsY + 22}" fill="${theme.text}" font-family="${FONT_MONO}" font-size="11.5">${escapeXml(btn.label)}</text>
+        <rect x="${bx + pillW - 76}" y="${pillsY + 8}" width="64" height="20" rx="3" fill="${accent}" fill-opacity="0.14" stroke="${accent}" stroke-opacity="0.55" stroke-width="0.8" />
+        <text x="${bx + pillW - 44}" y="${pillsY + 21.5}" text-anchor="middle" fill="${accent}" font-family="${FONT_MONO}" font-size="9.5" font-weight="700" letter-spacing="0.8">${escapeXml(btn.actionText || "LINK")}</text>
       </g>`;
-
-  // Middle Section: ABOUT.ME & PROFILE.DATA
-  const midY = topBottomY + 26;
-  const midX = 40;
-  const midW = 960;
-  const bioLines = wrapText(config.about?.bio || "", 52);
-
-  let aboutCursorY = midY + 56;
-  const bioSvg = bioLines.map((line, i) => {
-    const y = aboutCursorY + i * 19;
-    return `<text x="${midX + 28}" y="${y}" fill="#e2e8f0" font-family="${FONT_MONO}" font-size="12.5">${escapeXml(line)}</text>`;
   });
-  aboutCursorY += bioLines.length * 19 + 22;
+  const sysCardH = pillsY + 36 + 18 - row1Y;
 
-  const principlesTitleY = aboutCursorY;
-  aboutCursorY += 22;
-  const principlesSvg = [];
-  for (const p of config.about?.principles || []) {
-    const pLines = wrapText(p, 49);
-    pLines.forEach((line, idx) => {
-      if (idx === 0) {
-        principlesSvg.push(
-          `<text x="${midX + 28}" y="${aboutCursorY}" fill="#38bdf8" font-family="${FONT_MONO}" font-size="12.5" font-weight="700">&gt;</text>`
-        );
-      }
-      principlesSvg.push(
-        `<text x="${midX + 44}" y="${aboutCursorY}" fill="#cbd5e1" font-family="${FONT_MONO}" font-size="12.5">${escapeXml(line)}</text>`
-      );
-      aboutCursorY += 19;
-    });
-    aboutCursorY += 3;
+  // [04] HIGHLIGHTS & VENTURE METRICS
+  const hlY = row1Y + sysCardH + 14;
+  let hy = hlY + 42;
+  const hlSvgs = [];
+  for (const item of config.highlights || []) {
+    hlSvgs.push(
+      `<text x="${rightX + 22}" y="${hy}" fill="${theme.secondary}" font-family="${FONT_MONO}" font-size="12" font-weight="700">&gt;</text>` +
+        `<text x="${rightX + 38}" y="${hy}" fill="${theme.text}" font-family="${FONT_MONO}" font-size="12" font-weight="700">${escapeXml(item.title)}</text>` +
+        `<text x="${rightX + 38}" y="${hy + 15.5}" fill="${theme.muted}" font-family="${FONT_MONO}" font-size="11.5">${escapeXml(item.detail)}</text>`
+    );
+    hy += 37;
   }
 
-  const profileDataRes = renderDottedRows(config.profileData || [], {
-    xKey: midX + 510,
-    xValue: midX + 610,
-    startY: midY + 56,
-    rowGap: 24,
-    lineGap: 17,
-    maxValChars: 38,
+  // Company Portfolio Metrics strip (explicitly attributed to Jram Groups)
+  const cmY = hy + 6;
+  const cmLabel = config.companyMetrics?.label || "JRAM GROUPS // COMPANY PORTFOLIO";
+  const cmItems = config.companyMetrics?.items || [];
+  const metricW = (rightW - 44 - 14) / 2;
+  const metricSvgs = cmItems.slice(0, 2).map((m, idx) => {
+    const mx = rightX + 22 + idx * (metricW + 14);
+    const accent = idx === 0 ? theme.primary : theme.secondary;
+    return `
+      <g>
+        <path d="${chamferPath(mx, cmY + 18, metricW, 40, 8)}" fill="#080D18" stroke="${accent}" stroke-opacity="0.45" stroke-width="1" />
+        <text x="${mx + 16}" y="${cmY + 44}" fill="${accent}" font-family="${FONT_MONO}" font-size="19" font-weight="800">${escapeXml(m.value)}</text>
+        <text x="${mx + 68}" y="${cmY + 42}" fill="${theme.text}" font-family="${FONT_MONO}" font-size="11" letter-spacing="0.9">${escapeXml(m.caption)}</text>
+      </g>`;
   });
+  const hlCardH = cmY + 68 - hlY;
 
-  const midH = Math.max(220, Math.max(aboutCursorY, profileDataRes.endY) - midY + 18);
+  // [02] VISUAL.MAP aligned flush with bottom of [04]
+  const vmY = row1Y + pCardH + 14;
+  const row1Bottom = hlY + hlCardH;
+  const vmH = Math.max(248, row1Bottom - vmY);
+  const vmCenterX = leftX + leftW / 2;
+  const vmCenterY = vmY + vmH / 2 - 10;
+  const vmLabelY = vmY + vmH - 22;
+  const visualMapAnim = buildVisualMapAnimation(vmCenterX, vmCenterY, vmLabelY, theme.primary, theme.secondary, theme.text);
 
-  // Bottom Section: STACK.STREAM
-  const stackY = midY + midH + 22;
-  const stackH = 166;
-  const streamInnerX = midX + 18;
-  const streamInnerW = midW - 36;
+  // [01] PROFILE.IMG pixel assembly + HD overlay
+  const avatarDataUri = resolveAvatarDataUri(config.avatarPath);
+  const pixelData = loadAvatarPixels(config.avatarPixelsPath);
+  const pixelAnim = buildPixelAssembly(pBoxX, pBoxY, pBoxW, pBoxH, pixelData);
+
+  // Row 2: [05] ABOUT.ME & [06] PRINCIPLES
+  const row2Y = Math.max(row1Bottom, vmY + vmH) + 16;
+  const halfW = 504;
+  const aboutX = 28;
+  const prinX = 548;
+
+  let ay = row2Y + 52;
+  const aboutLinesSvg = [];
+  for (const para of config.about?.paragraphs || []) {
+    const lines = wrapText(para, 60);
+    for (const line of lines) {
+      aboutLinesSvg.push(
+        `<text x="${aboutX + 22}" y="${ay}" fill="${theme.text}" font-family="${FONT_MONO}" font-size="11.5">${escapeXml(line)}</text>`
+      );
+      ay += 17;
+    }
+    ay += 8;
+  }
+  const coreIdY = ay + 4;
+  ay += 44;
+
+  let py = row2Y + 54;
+  const prinSvgs = [];
+  for (const p of config.principles || []) {
+    prinSvgs.push(
+      `<text x="${prinX + 22}" y="${py}" fill="${theme.secondary}" font-family="${FONT_MONO}" font-size="12" font-weight="700">&gt;</text>` +
+        `<text x="${prinX + 38}" y="${py}" fill="${theme.primary}" font-family="${FONT_MONO}" font-size="12" font-weight="700">${escapeXml(p.title)}</text>` +
+        `<text x="${prinX + 38}" y="${py + 16}" fill="${theme.muted}" font-family="${FONT_MONO}" font-size="11.5">${escapeXml(p.desc)}</text>`
+    );
+    py += 40;
+  }
+  const row2H = Math.max(ay - row2Y, py - row2Y + 14);
+
+  // Row 3: [07] STACK.STREAM
+  const stackY = row2Y + row2H + 16;
+  const stackX = 28;
+  const stackW = 1024;
+  const stackH = 160;
+  const streamInnerX = stackX + 16;
+  const streamInnerW = stackW - 32;
   const row1 = buildMarqueeRow(config.stackStream?.row1 || [], stackY + 52, streamInnerW);
-  const row2 = buildMarqueeRow(config.stackStream?.row2 || [], stackY + 102, streamInnerW);
+  const row2 = buildMarqueeRow(config.stackStream?.row2 || [], stackY + 100, streamInnerW);
 
-  const winH = stackY + stackH + 28 - winY;
-  const totalH = winY + winH + outerMargin;
-  const totalW = 1040;
+  // Bottom Footer Bar
+  const footY = stackY + stackH + 14;
+  const footH = 34;
+  const outerH = footY + footH + 14 - outerY;
+  const totalH = outerY + outerH + 16;
 
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${totalW}" height="${totalH}" viewBox="0 0 ${totalW} ${totalH}" fill="none">
   <defs>
-    <linearGradient id="winBorder" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#22d3ee" stop-opacity="0.9" />
-      <stop offset="45%" stop-color="#3b82f6" stop-opacity="0.8" />
-      <stop offset="100%" stop-color="#a855f7" stop-opacity="0.95" />
+    <linearGradient id="hudBorder" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="${theme.primary}" stop-opacity="0.9" />
+      <stop offset="55%" stop-color="#1D4ED8" stop-opacity="0.6" />
+      <stop offset="100%" stop-color="${theme.secondary}" stop-opacity="0.9" />
     </linearGradient>
 
-    <linearGradient id="cardBorder" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#0ea5e9" stop-opacity="0.6" />
-      <stop offset="50%" stop-color="#6366f1" stop-opacity="0.45" />
-      <stop offset="100%" stop-color="#a855f7" stop-opacity="0.65" />
+    <linearGradient id="cardEdge" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="${theme.primary}" stop-opacity="0.45" />
+      <stop offset="50%" stop-color="#1E293B" stop-opacity="0.6" />
+      <stop offset="100%" stop-color="${theme.secondary}" stop-opacity="0.45" />
     </linearGradient>
 
-    <linearGradient id="winBg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#050816" />
-      <stop offset="50%" stop-color="#0a1026" />
-      <stop offset="100%" stop-color="#09071d" />
-    </linearGradient>
-
-    <radialGradient id="glowLeft" cx="20%" cy="22%" r="48%">
-      <stop offset="0%" stop-color="#0ea5e9" stop-opacity="0.16" />
-      <stop offset="100%" stop-color="#0ea5e9" stop-opacity="0" />
-    </radialGradient>
-
-    <radialGradient id="glowRight" cx="84%" cy="52%" r="50%">
-      <stop offset="0%" stop-color="#8b5cf6" stop-opacity="0.18" />
-      <stop offset="100%" stop-color="#8b5cf6" stop-opacity="0" />
-    </radialGradient>
-
-    <linearGradient id="handleGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#7c3aed" />
-      <stop offset="100%" stop-color="#6366f1" />
-    </linearGradient>
-
-    <linearGradient id="pillGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#0f172a" stop-opacity="0.95" />
-      <stop offset="100%" stop-color="#141836" stop-opacity="0.95" />
-    </linearGradient>
-
-    <linearGradient id="pillBorder" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.45" />
-      <stop offset="100%" stop-color="#a855f7" stop-opacity="0.5" />
+    <linearGradient id="scanGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="${theme.primary}" stop-opacity="0" />
+      <stop offset="45%" stop-color="${theme.primary}" stop-opacity="0.45" />
+      <stop offset="85%" stop-color="${theme.secondary}" stop-opacity="0.95" />
+      <stop offset="100%" stop-color="${theme.primary}" stop-opacity="0" />
     </linearGradient>
 
     <linearGradient id="scrimGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#050816" stop-opacity="0" />
-      <stop offset="65%" stop-color="#050816" stop-opacity="0.15" />
-      <stop offset="100%" stop-color="#050816" stop-opacity="0.92" />
-    </linearGradient>
-
-    <linearGradient id="avatarFallbackGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#0b132b" />
-      <stop offset="100%" stop-color="#151030" />
+      <stop offset="0%" stop-color="${theme.bg}" stop-opacity="0" />
+      <stop offset="68%" stop-color="${theme.bg}" stop-opacity="0.2" />
+      <stop offset="100%" stop-color="${theme.bg}" stop-opacity="0.95" />
     </linearGradient>
 
     <linearGradient id="fadeLeft" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#070b1e" stop-opacity="1" />
-      <stop offset="100%" stop-color="#070b1e" stop-opacity="0" />
+      <stop offset="0%" stop-color="${theme.cardBg}" stop-opacity="1" />
+      <stop offset="100%" stop-color="${theme.cardBg}" stop-opacity="0" />
     </linearGradient>
 
     <linearGradient id="fadeRight" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#070b1e" stop-opacity="0" />
-      <stop offset="100%" stop-color="#070b1e" stop-opacity="1" />
+      <stop offset="0%" stop-color="${theme.cardBg}" stop-opacity="0" />
+      <stop offset="100%" stop-color="${theme.cardBg}" stop-opacity="1" />
     </linearGradient>
 
+    <radialGradient id="hudGlowA" cx="15%" cy="15%" r="48%">
+      <stop offset="0%" stop-color="${theme.primary}" stop-opacity="0.14" />
+      <stop offset="100%" stop-color="${theme.primary}" stop-opacity="0" />
+    </radialGradient>
+
+    <radialGradient id="hudGlowB" cx="88%" cy="80%" r="45%">
+      <stop offset="0%" stop-color="${theme.secondary}" stop-opacity="0.12" />
+      <stop offset="100%" stop-color="${theme.secondary}" stop-opacity="0" />
+    </radialGradient>
+
+    <pattern id="pixelGrid" width="10" height="10" patternUnits="userSpaceOnUse">
+      <path d="M 10 0 L 0 0 0 10" fill="none" stroke="${theme.primary}" stroke-opacity="0.11" stroke-width="0.6" />
+    </pattern>
+
     <filter id="outerGlow" x="-4%" y="-4%" width="108%" height="108%">
-      <feDropShadow dx="0" dy="0" stdDeviation="6" flood-color="#38bdf8" flood-opacity="0.22" />
+      <feDropShadow dx="0" dy="0" stdDeviation="5" flood-color="${theme.primary}" flood-opacity="0.18" />
     </filter>
 
-    <clipPath id="avatarClip">
-      <rect x="${leftX + 10}" y="${topY + 10}" width="${leftW - 20}" height="${profileImgH - 20}" rx="10" />
+    <clipPath id="portraitClip">
+      <path d="${chamferPath(pBoxX, pBoxY, pBoxW, pBoxH, 10)}" />
     </clipPath>
 
     <clipPath id="streamClip">
-      <rect x="${streamInnerX}" y="${stackY + 46}" width="${streamInnerW}" height="104" rx="8" />
+      <rect x="${streamInnerX}" y="${stackY + 46}" width="${streamInnerW}" height="100" />
     </clipPath>
 
     <style><![CDATA[
+      @keyframes pulseDot {
+        0%, 100% { opacity: 1; }
+        50% { opacity: 0.3; }
+      }
       @keyframes cursorBlink {
         0%, 49% { opacity: 1; }
         50%, 100% { opacity: 0; }
+      }
+      @keyframes spinSlow {
+        0% { transform: rotate(0deg); }
+        100% { transform: rotate(360deg); }
+      }
+      @keyframes spinRev {
+        0% { transform: rotate(360deg); }
+        100% { transform: rotate(0deg); }
       }
       @keyframes marqueeLeft {
         0% { transform: translateX(0px); }
@@ -470,82 +773,114 @@ function generateSvg(config) {
         0% { transform: translateX(-${row2.baseWidth}px); }
         100% { transform: translateX(0px); }
       }
-      @keyframes twinkleA {
-        0%, 100% { opacity: 0.95; }
-        50% { opacity: 0.35; }
-      }
-      @keyframes twinkleB {
-        0%, 100% { opacity: 0.45; }
-        50% { opacity: 1; }
-      }
+      .live-dot { animation: pulseDot 1.8s ease-in-out infinite; }
       .cursor-blink { animation: cursorBlink 1.1s steps(2, start) infinite; }
-      .marquee-left { animation: marqueeLeft 26s linear infinite; }
-      .marquee-right { animation: marqueeRight 30s linear infinite; }
-      .spark-1 { animation: twinkleA 2.8s ease-in-out infinite; }
-      .spark-2 { animation: twinkleB 3.4s ease-in-out infinite; }
-      .spark-3 { opacity: 0.85; }
+      .ring-cw { transform-origin: ${vmCenterX}px ${vmCenterY}px; animation: spinSlow 24s linear infinite; }
+      .ring-ccw { transform-origin: ${vmCenterX}px ${vmCenterY}px; animation: spinRev 18s linear infinite; }
+      .marquee-left { animation: marqueeLeft 32s linear infinite; }
+      .marquee-right { animation: marqueeRight 36s linear infinite; }
+      .px {
+        transform-box: fill-box;
+        transform-origin: center;
+        animation-duration: 14s;
+        animation-timing-function: ease-out;
+        animation-iteration-count: infinite;
+        animation-fill-mode: both;
+      }
+      .scan-bar { animation: scanBeam 14s linear infinite; }
+      .hd-photo { animation: hdReveal 14s ease-in-out infinite; }
+      ${pixelAnim.css}
+      ${visualMapAnim.css}
     ]]></style>
   </defs>
 
-  <!-- Outer Window -->
+  <!-- Outer Sci-Fi Tactical Chassis -->
   <g filter="url(#outerGlow)">
-    <rect x="${winX}" y="${winY}" width="${winW}" height="${winH}" rx="20" fill="url(#winBg)" stroke="url(#winBorder)" stroke-width="1.8" />
+    <path d="${chamferPath(outerX, outerY, outerW, outerH, 20)}" fill="${theme.bg}" stroke="url(#hudBorder)" stroke-width="1.8" />
   </g>
-  <rect x="${winX}" y="${winY}" width="${winW}" height="${winH}" rx="20" fill="url(#glowLeft)" />
-  <rect x="${winX}" y="${winY}" width="${winW}" height="${winH}" rx="20" fill="url(#glowRight)" />
+  <path d="${chamferPath(outerX, outerY, outerW, outerH, 20)}" fill="url(#hudGlowA)" />
+  <path d="${chamferPath(outerX, outerY, outerW, outerH, 20)}" fill="url(#hudGlowB)" />
 
-  <!-- Top Bar -->
-  <circle cx="${winX + 26}" cy="${winY + 24}" r="5.5" fill="#ff5f56" />
-  <circle cx="${winX + 44}" cy="${winY + 24}" r="5.5" fill="#ffbd2e" />
-  <circle cx="${winX + 62}" cy="${winY + 24}" r="5.5" fill="#27c93f" />
-  <text x="${winX + 86}" y="${winY + 28.5}" fill="#cbd5e1" font-family="${FONT_MONO}" font-size="13" font-weight="500">${escapeXml(config.username)} / README.md</text>
-  <text x="${winX + winW - 26}" y="${winY + 28.5}" text-anchor="end" fill="#64748b" font-family="${FONT_MONO}" font-size="12">${escapeXml(config.headerRight || "")}</text>
-  <line x1="${winX}" y1="${winY + headerH}" x2="${winX + winW}" y2="${winY + headerH}" stroke="#94a3b8" stroke-opacity="0.14" stroke-width="1" />
+  <!-- Top Live Telemetry Bar -->
+  <path d="${chamferPath(navX, navY, navW, navH, 10)}" fill="${theme.cardBg}" stroke="${theme.primary}" stroke-opacity="0.38" stroke-width="1" />
+  <circle cx="${navX + 20}" cy="${navY + 21}" r="4.5" fill="#22C55E" class="live-dot" />
+  <text x="${navX + 34}" y="${navY + 25}" fill="${theme.primary}" font-family="${FONT_MONO}" font-size="11.5" font-weight="700">SYS.ONLINE</text>
+  <text x="${navX + 122}" y="${navY + 25}" fill="${theme.text}" font-family="${FONT_MONO}" font-size="11.5">${escapeXml(config.headerTag)}</text>
+  <text x="${navX + navW / 2 + 24}" y="${navY + 25}" text-anchor="middle" fill="${theme.muted}" font-family="${FONT_MONO}" font-size="10.5" letter-spacing="1.4">${escapeXml(config.identityBanner)}</text>
+  <path d="${chamferPath(navX + navW - 118, navY + 9, 104, 24, 6)}" fill="${theme.secondary}" fill-opacity="0.14" stroke="${theme.secondary}" stroke-opacity="0.65" stroke-width="0.9" />
+  <text x="${navX + navW - 66}" y="${navY + 24.5}" text-anchor="middle" fill="${theme.secondary}" font-family="${FONT_MONO}" font-size="10.5" font-weight="700">${escapeXml(config.locationTag)}</text>
 
-  <!-- Left Column: PROFILE.IMG -->
-  <rect x="${leftX}" y="${topY}" width="${leftW}" height="${profileImgH}" rx="12" fill="#070b1e" stroke="#1e293b" stroke-width="1" />
-  ${avatarInner}
-  <rect x="${leftX + 10}" y="${topY + 10}" width="${leftW - 20}" height="${profileImgH - 20}" rx="10" fill="url(#scrimGrad)" />
-  <rect x="${leftX + 20}" y="${topY + 20}" width="102" height="22" rx="4" fill="#0f172a" fill-opacity="0.82" stroke="#38bdf8" stroke-opacity="0.35" stroke-width="0.9" />
-  <text x="${leftX + 71}" y="${topY + 34.5}" text-anchor="middle" fill="#e2e8f0" font-family="${FONT_MONO}" font-size="10.5" letter-spacing="1.2">PROFILE.IMG</text>
-  <text x="${leftX + 22}" y="${topY + profileImgH - 38}" fill="#f8fafc" font-family="${FONT_MONO}" font-size="15.5" font-weight="700" letter-spacing="1">${escapeXml(config.profile?.name || config.username)}</text>
-  <text x="${leftX + 22}" y="${topY + profileImgH - 20}" fill="#cbd5e1" font-family="${FONT_MONO}" font-size="11.5">${escapeXml(config.profile?.subtitle || "")}</text>
-  ${cornerBrackets(leftX, topY, leftW, profileImgH)}
+  <!-- [01] PROFILE.IMG — Single-Pixel Assembly + Laser Scan -> HD Lock -->
+  <path d="${chamferPath(leftX, row1Y, leftW, pCardH, 14)}" fill="${theme.cardBgAlt}" stroke="url(#cardEdge)" stroke-width="1.1" />
+  <g clip-path="url(#portraitClip)">
+    <rect x="${pBoxX}" y="${pBoxY}" width="${pBoxW}" height="${pBoxH}" fill="#060A14" />
+    <rect x="${pBoxX}" y="${pBoxY}" width="${pBoxW}" height="${pBoxH}" fill="url(#pixelGrid)" />
+    <!-- Single-pixel assembly layer -->
+    <g>
+      ${pixelAnim.rectsSvg}
+    </g>
+    <!-- Full crisp HD photo layer revealed after pixel formation -->
+    ${avatarDataUri ? `<image href="${avatarDataUri}" x="${pBoxX}" y="${pBoxY}" width="${pBoxW}" height="${pBoxH}" preserveAspectRatio="xMidYMin slice" class="hd-photo" />` : ""}
+    <!-- Laser scanning beam -->
+    <rect x="${pBoxX}" y="0" width="${pBoxW}" height="16" fill="url(#scanGrad)" class="scan-bar" />
+    <!-- Bottom scrim -->
+    <rect x="${pBoxX}" y="${pBoxY}" width="${pBoxW}" height="${pBoxH}" fill="url(#scrimGrad)" />
+  </g>
+  <path d="${chamferPath(pBoxX + 10, pBoxY + 10, 128, 22, 5)}" fill="${theme.bg}" fill-opacity="0.86" stroke="${theme.primary}" stroke-opacity="0.6" stroke-width="0.9" />
+  <text x="${pBoxX + 74}" y="${pBoxY + 24.5}" text-anchor="middle" fill="${theme.primary}" font-family="${FONT_MONO}" font-size="10" font-weight="700" letter-spacing="1.1">PIXEL.SCAN // HD</text>
+  <text x="${pBoxX + 14}" y="${pBoxY + pBoxH - 32}" fill="${theme.text}" font-family="${FONT_MONO}" font-size="16" font-weight="800" letter-spacing="1.2">${escapeXml(config.profile?.name || "JRAM")}</text>
+  <text x="${pBoxX + 14}" y="${pBoxY + pBoxH - 14}" fill="${theme.secondary}" font-family="${FONT_MONO}" font-size="11" font-weight="600">${escapeXml(config.tagline || "Creating Beyond Limits.")}</text>
+  ${chamferBrackets(leftX, row1Y, leftW, pCardH, 16, theme.primary, theme.secondary)}
 
-  <!-- Left Column: VISUAL.MAP -->
-  <rect x="${leftX}" y="${visualMapY}" width="${leftW}" height="${visualMapH}" rx="12" fill="#060a1b" stroke="#1e293b" stroke-width="1" />
-  <text x="${leftX + 18}" y="${visualMapY + 26}" fill="#64748b" font-family="${FONT_MONO}" font-size="11" letter-spacing="1.2">VISUAL.MAP</text>
-  ${renderCodeParticleCloud(leftX + leftW / 2, visualMapY + visualMapH / 2)}
-  <text x="${leftX + leftW / 2}" y="${visualMapY + visualMapH - 18}" text-anchor="middle" fill="#475569" font-family="${FONT_MONO}" font-size="11">file.out()</text>
-  ${cornerBrackets(leftX, visualMapY, leftW, visualMapH)}
+  <!-- [02] VISUAL.MAP — 6-Stage Continuous Morphing Particles -->
+  <path d="${chamferPath(leftX, vmY, leftW, vmH, 14)}" fill="${theme.cardBgAlt}" stroke="url(#cardEdge)" stroke-width="1.1" />
+  <text x="${leftX + 18}" y="${vmY + 24}" fill="${theme.muted}" font-family="${FONT_MONO}" font-size="10.5" letter-spacing="1.2">VISUAL.MAP</text>
+  <text x="${leftX + leftW - 18}" y="${vmY + 24}" text-anchor="end" fill="${theme.primary}" font-family="${FONT_MONO}" font-size="10" font-weight="700">[MORPH.6X]</text>
+  <circle cx="${vmCenterX}" cy="${vmCenterY}" r="74" fill="none" stroke="${theme.primary}" stroke-opacity="0.16" stroke-width="1" stroke-dasharray="6 6" class="ring-cw" />
+  <circle cx="${vmCenterX}" cy="${vmCenterY}" r="56" fill="none" stroke="${theme.secondary}" stroke-opacity="0.18" stroke-width="1" stroke-dasharray="3 9" class="ring-ccw" />
+  ${visualMapAnim.particlesSvg}
+  ${visualMapAnim.labelsSvg}
+  ${chamferBrackets(leftX, vmY, leftW, vmH, 14, theme.primary, theme.secondary)}
 
-  <!-- Right Column: SYSTEM.INFO -->
-  <text x="${rightX}" y="${sysLabelY}" fill="#64748b" font-family="${FONT_MONO}" font-size="11" letter-spacing="1.5">SYSTEM.INFO</text>
-  <rect x="${rightX}" y="${badgeY}" width="${Math.max(106, String(config.username).length * 9.5 + 28)}" height="28" rx="8" fill="url(#handleGrad)" />
-  <text x="${rightX + Math.max(106, String(config.username).length * 9.5 + 28) / 2}" y="${badgeY + 18.5}" text-anchor="middle" fill="#ffffff" font-family="${FONT_MONO}" font-size="13" font-weight="700">${escapeXml(config.username)}</text>
+  <!-- [03] SYSTEM.TELEMETRY -->
+  <path d="${chamferPath(rightX, row1Y, rightW, sysCardH, 14)}" fill="${theme.cardBg}" stroke="url(#cardEdge)" stroke-width="1.1" />
+  <path d="${chamferPath(rightX + 22, badgeRowY, 74, 26, 6)}" fill="${theme.secondary}" />
+  <text x="${rightX + 59}" y="${badgeRowY + 17}" text-anchor="middle" fill="${theme.bg}" font-family="${FONT_MONO}" font-size="12.5" font-weight="800">${escapeXml(config.displayName || "JRAM")}</text>
+  <path d="${chamferPath(rightX + 106, badgeRowY, 108, 26, 6)}" fill="#0A101C" stroke="${theme.primary}" stroke-opacity="0.7" stroke-width="1" />
+  <text x="${rightX + 160}" y="${badgeRowY + 17}" text-anchor="middle" fill="${theme.primary}" font-family="${FONT_MONO}" font-size="11.5" font-weight="700">${escapeXml(config.username)}</text>
+  <text x="${rightX + rightW - 22}" y="${badgeRowY + 17}" text-anchor="end" fill="${theme.muted}" font-family="${FONT_MONO}" font-size="10.5" letter-spacing="1">SYSTEM.TELEMETRY</text>
 
-  ${groupSvgs.join("\n  ")}
+  ${sysGroupSvgs.join("\n  ")}
   ${socialSvgs.join("\n  ")}
 
-  <text x="${rightX}" y="${certTitleY}" fill="#64748b" font-family="${FONT_MONO}" font-size="11" letter-spacing="1.5">${escapeXml(config.highlightsTitle || "CERTIFIED")}</text>
-  ${certLines.join("\n  ")}
-  <rect x="${rightX}" y="${cursorY}" width="8" height="14" rx="1.5" fill="#22d3ee" class="cursor-blink" />
+  <!-- [04] HIGHLIGHTS & JRAM GROUPS COMPANY PORTFOLIO -->
+  <path d="${chamferPath(rightX, hlY, rightW, hlCardH, 14)}" fill="${theme.cardBg}" stroke="url(#cardEdge)" stroke-width="1.1" />
+  <text x="${rightX + 22}" y="${hlY + 23}" fill="${theme.muted}" font-family="${FONT_MONO}" font-size="10.5" letter-spacing="1.4">${escapeXml(config.highlightsTitle || "HIGHLIGHTS & IMPACT")}</text>
+  <rect x="${rightX + rightW - 30}" y="${hlY + 13}" width="8" height="12" fill="${theme.secondary}" class="cursor-blink" />
+  ${hlSvgs.join("\n  ")}
+  <line x1="${rightX + 22}" y1="${cmY - 2}" x2="${rightX + rightW - 22}" y2="${cmY - 2}" stroke="#1E293B" stroke-width="1" />
+  <text x="${rightX + 22}" y="${cmY + 12}" fill="${theme.muted}" font-family="${FONT_MONO}" font-size="10" letter-spacing="1.2">${escapeXml(cmLabel)}</text>
+  ${metricSvgs.join("\n  ")}
 
-  <!-- Middle Section: ABOUT.ME & PROFILE.DATA -->
-  <rect x="${midX}" y="${midY}" width="${midW}" height="${midH}" rx="16" fill="#070b1e" fill-opacity="0.88" stroke="url(#cardBorder)" stroke-width="1.2" />
-  <text x="${midX + 28}" y="${midY + 30}" fill="#64748b" font-family="${FONT_MONO}" font-size="11" letter-spacing="1.5">ABOUT.ME</text>
-  ${bioSvg.join("\n  ")}
-  <text x="${midX + 28}" y="${principlesTitleY}" fill="#64748b" font-family="${FONT_MONO}" font-size="11" letter-spacing="1.5">${escapeXml(config.about?.principlesTitle || "PRINCIPLES")}</text>
-  ${principlesSvg.join("\n  ")}
+  <!-- [05] ABOUT.ME -->
+  <path d="${chamferPath(aboutX, row2Y, halfW, row2H, 14)}" fill="${theme.cardBg}" stroke="url(#cardEdge)" stroke-width="1.1" />
+  <text x="${aboutX + 22}" y="${row2Y + 26}" fill="${theme.muted}" font-family="${FONT_MONO}" font-size="10.5" letter-spacing="1.4">ABOUT.ME</text>
+  ${aboutLinesSvg.join("\n  ")}
+  <path d="${chamferPath(aboutX + 22, coreIdY, halfW - 44, 30, 7)}" fill="#080D18" stroke="${theme.secondary}" stroke-opacity="0.55" stroke-width="1" />
+  <text x="${aboutX + halfW / 2}" y="${coreIdY + 19.5}" text-anchor="middle" fill="${theme.secondary}" font-family="${FONT_MONO}" font-size="11.5" font-weight="700" letter-spacing="1.1">CORE IDENTITY // ${escapeXml(config.about?.coreIdentity || "Build. Lead. Teach. Innovate.")}</text>
 
-  <line x1="${midX + 482}" y1="${midY + 24}" x2="${midX + 482}" y2="${midY + midH - 24}" stroke="#94a3b8" stroke-opacity="0.12" stroke-width="1" />
-  <text x="${midX + 510}" y="${midY + 30}" fill="#64748b" font-family="${FONT_MONO}" font-size="11" letter-spacing="1.5">PROFILE.DATA</text>
-  ${profileDataRes.svg}
+  <!-- [06] PRINCIPLES -->
+  <path d="${chamferPath(prinX, row2Y, halfW, row2H, 14)}" fill="${theme.cardBg}" stroke="url(#cardEdge)" stroke-width="1.1" />
+  <text x="${prinX + 22}" y="${row2Y + 26}" fill="${theme.muted}" font-family="${FONT_MONO}" font-size="10.5" letter-spacing="1.4">PRINCIPLES</text>
+  <text x="${prinX + halfW - 22}" y="${row2Y + 26}" text-anchor="end" fill="${theme.primary}" font-family="${FONT_MONO}" font-size="10" font-weight="700">[05 CORE]</text>
+  ${prinSvgs.join("\n  ")}
+  <path d="${chamferPath(prinX + 22, coreIdY, halfW - 44, 30, 7)}" fill="#080D18" stroke="${theme.primary}" stroke-opacity="0.55" stroke-width="1" />
+  <text x="${prinX + halfW / 2}" y="${coreIdY + 19.5}" text-anchor="middle" fill="${theme.primary}" font-family="${FONT_MONO}" font-size="11.5" font-weight="700" letter-spacing="1.1">MINDSET // PURPOSE · CLARITY · EXCELLENCE</text>
 
-  <!-- Bottom Section: STACK.STREAM -->
-  <rect x="${midX}" y="${stackY}" width="${midW}" height="${stackH}" rx="16" fill="#070b1e" fill-opacity="0.88" stroke="url(#cardBorder)" stroke-width="1.2" />
-  <text x="${midX + 28}" y="${stackY + 30}" fill="#64748b" font-family="${FONT_MONO}" font-size="11" letter-spacing="1.5">STACK.STREAM</text>
-
+  <!-- [07] STACK.STREAM -->
+  <path d="${chamferPath(stackX, stackY, stackW, stackH, 14)}" fill="${theme.cardBg}" stroke="url(#cardEdge)" stroke-width="1.1" />
+  <text x="${stackX + 22}" y="${stackY + 26}" fill="${theme.muted}" font-family="${FONT_MONO}" font-size="10.5" letter-spacing="1.4">STACK.STREAM</text>
+  <text x="${stackX + stackW - 22}" y="${stackY + 26}" text-anchor="end" fill="${theme.primary}" font-family="${FONT_MONO}" font-size="10" font-weight="700">FULL STACK · CLOUD · AI</text>
   <g clip-path="url(#streamClip)">
     <g transform="translate(${streamInnerX}, 0)">
       <g class="marquee-left">
@@ -555,9 +890,14 @@ function generateSvg(config) {
         ${row2.svg}
       </g>
     </g>
-    <rect x="${streamInnerX}" y="${stackY + 46}" width="56" height="104" fill="url(#fadeLeft)" />
-    <rect x="${streamInnerX + streamInnerW - 56}" y="${stackY + 46}" width="56" height="104" fill="url(#fadeRight)" />
+    <rect x="${streamInnerX}" y="${stackY + 46}" width="58" height="100" fill="url(#fadeLeft)" />
+    <rect x="${streamInnerX + streamInnerW - 58}" y="${stackY + 46}" width="58" height="100" fill="url(#fadeRight)" />
   </g>
+
+  <!-- Tactical Bottom Bar -->
+  <path d="${chamferPath(stackX, footY, stackW, footH, 8)}" fill="#0A0F1A" stroke="#1E293B" stroke-width="1" />
+  <text x="${stackX + 20}" y="${footY + 21}" fill="${theme.muted}" font-family="${FONT_MONO}" font-size="10.5" letter-spacing="1.2">${escapeXml(config.identityBanner)}</text>
+  <text x="${stackX + stackW - 20}" y="${footY + 21}" text-anchor="end" fill="${theme.secondary}" font-family="${FONT_MONO}" font-size="11" font-weight="700">${escapeXml(config.tagline)}</text>
 </svg>
 `;
 }
@@ -584,7 +924,7 @@ function main() {
   fs.writeFileSync(path.join(rootDir, "profile.svg"), svg, "utf8");
   fs.writeFileSync(path.join(rootDir, "README.md"), readme, "utf8");
 
-  console.log("Generated profile.svg and README.md successfully.");
+  console.log("Generated tactical Bento profile.svg and README.md successfully.");
 }
 
 main();

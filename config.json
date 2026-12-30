@@ -1,90 +1,141 @@
 {
   "username": "Jram-Offi",
-  "headerRight": "Jram-Offi.connect@github",
+  "displayName": "JRAM",
+  "headerTag": "CMD // JRAM-OFFI",
+  "locationTag": "TRICHY, IN",
+  "identityBanner": "TECHNICAL INTELLIGENCE x ENGINEERING x LEADERSHIP",
+  "tagline": "Creating Beyond Limits.",
   "avatarPath": "assets/avatar.jpg",
+  "avatarPixelsPath": "assets/avatar-pixels.json",
   "profile": {
-    "name": "JRAM OFFI",
-    "subtitle": "Full-Stack Developer & Creator",
-    "initials": "JO"
+    "name": "JRAM",
+    "subtitle": "Developer · Trainer · Manager",
+    "initials": "JR"
+  },
+  "theme": {
+    "bg": "#080B12",
+    "cardBg": "#0C111D",
+    "cardBgAlt": "#0A0F1A",
+    "primary": "#00A3FF",
+    "secondary": "#FFB547",
+    "text": "#E8EDF5",
+    "muted": "#8993A4"
   },
   "systemInfoGroups": [
     [
-      { "key": "Subject", "value": "Jram Offi" },
-      { "key": "Role", "value": "Full-Stack Web Developer" },
-      { "key": "Also", "value": "UI/UX Designer & Builder" },
-      { "key": "Focus", "value": "Modern Web Apps & Automation" },
-      { "key": "Education", "value": "Computer Science & Engineering" },
-      { "key": "ToolChain", "value": "Next.js, React, Node.js, TypeScript" }
+      { "key": "Subject", "value": "Jram (Jram-Offi)" },
+      { "key": "Role", "value": "Full-Stack Developer | Senior Technical Trainer | Development Manager" },
+      { "key": "Org", "value": "T4TEQ Software Solutions, Tiruchirappalli" },
+      { "key": "Venture", "value": "Founder & CEO — Jram Groups" },
+      { "key": "Identity", "value": "Build. Lead. Teach. Innovate." }
     ],
     [
-      { "key": "Core.Lang", "value": "TypeScript, JavaScript, Python, SQL" },
-      { "key": "Core.Front", "value": "React, Next.js, Tailwind CSS, GSAP" },
-      { "key": "Core.Backend", "value": "Node.js, Express, FastAPI, REST APIs" },
-      { "key": "Core.Database", "value": "PostgreSQL, MySQL, MongoDB, Redis" },
-      { "key": "Core.Infra", "value": "AWS, Docker, Git, GitHub Actions" }
+      { "key": "Core.Lang", "value": "Java, Python, JavaScript, TypeScript, C / C++, SQL" },
+      { "key": "Core.Front", "value": "HTML5, CSS3, Bootstrap 5, React.js, Flutter" },
+      { "key": "Core.Back", "value": "Spring Boot, Node.js, Django, FastAPI, PHP, REST APIs" },
+      { "key": "Core.DB", "value": "MySQL, MongoDB, Oracle Database, SQL" },
+      { "key": "Core.Cloud", "value": "AWS, GCP, Firebase, Git & GitHub, Linux, CI/CD" },
+      { "key": "Core.AI", "value": "n8n Automation, RAG Systems, OpenAI, Pinecone, Figma, Photoshop" }
     ],
     [
-      { "key": "Grid.GitHub", "value": "github.com/Jram-Offi" },
-      { "key": "Grid.Web", "value": "your-portfolio.com" }
+      { "key": "Grid.Web", "value": "jramgroups.com" },
+      { "key": "Grid.Mail", "value": "jayaramofficial1@gmail.com" },
+      { "key": "Grid.Links", "value": "github.com/Jram-Offi · linkedin.com/in/jram-offi · @jram_offi" }
     ]
   ],
   "socialButtons": [
     {
-      "icon": "github",
-      "label": "@Jram-Offi",
-      "actionText": "FOLLOW",
-      "url": "https://github.com/Jram-Offi"
+      "icon": "globe",
+      "label": "jramgroups.com",
+      "actionText": "COMPANY",
+      "url": "https://www.jramgroups.com/"
     },
     {
-      "icon": "globe",
-      "label": "your-portfolio.com",
-      "actionText": "VISIT",
+      "icon": "github",
+      "label": "github.com/Jram-Offi",
+      "actionText": "GITHUB",
       "url": "https://github.com/Jram-Offi"
     }
   ],
-  "highlightsTitle": "CERTIFIED",
+  "highlightsTitle": "HIGHLIGHTS & IMPACT",
   "highlights": [
-    "Full-Stack Web Application Architecture",
-    "Cloud & Containerized Deployments",
-    "UI Engineering & Performance Optimization"
+    {
+      "title": "Full-Stack Engineering",
+      "detail": "End-to-end architecture, web/mobile apps & cloud deployment."
+    },
+    {
+      "title": "Technical Training & Mentorship",
+      "detail": "Mentoring developers in Java Full Stack, Python & modern web."
+    },
+    {
+      "title": "AI & Workflow Automation",
+      "detail": "n8n automation, RAG pipelines, Pinecone & LLM integrations."
+    },
+    {
+      "title": "Entrepreneurship",
+      "detail": "Founder & CEO of Jram Groups — digital web, mobile & software."
+    }
   ],
-  "about": {
-    "bio": "Hi, I'm Jram. I build fast, interactive web applications and scalable backend systems. Focused on clean architecture, smooth user experiences, and shipping reliable software.",
-    "principlesTitle": "PRINCIPLES",
-    "principles": [
-      "Clean design and fast performance, together",
-      "Ship real products, iterate with clarity",
-      "Automate workflows and keep code maintainable"
+  "companyMetrics": {
+    "label": "JRAM GROUPS // COMPANY PORTFOLIO",
+    "items": [
+      { "value": "80+", "caption": "WEBSITES DELIVERED" },
+      { "value": "20+", "caption": "APPS DELIVERED" }
     ]
   },
-  "profileData": [
-    { "key": "Based", "value": "India" },
-    { "key": "Focus", "value": "Full-Stack & Automation" },
-    { "key": "Craft", "value": "Web Apps, APIs, UI Motion" },
-    { "key": "GitHub", "value": "github.com/Jram-Offi" },
-    { "key": "Portfolio", "value": "your-portfolio.com" },
-    { "key": "Contact", "value": "your-email@example.com" }
+  "about": {
+    "paragraphs": [
+      "Technology-driven Full Stack Developer, Senior Technical Trainer and Development Manager passionate about building scalable digital solutions and empowering the next generation of developers.",
+      "Experienced in transforming ideas into practical applications through modern technologies, full-stack engineering, cloud infrastructure and AI-powered automation.",
+      "Beyond development, passionate about technical education, mentoring developers, leading engineering initiatives and building innovative digital products."
+    ],
+    "coreIdentity": "Build. Lead. Teach. Innovate."
+  },
+  "principles": [
+    { "title": "Build with Purpose", "desc": "Develop meaningful, scalable and reliable solutions." },
+    { "title": "Learn Continuously", "desc": "Adapt to emerging technologies and industry standards." },
+    { "title": "Teach to Empower", "desc": "Share knowledge and help developers grow." },
+    { "title": "Lead with Clarity", "desc": "Encourage collaboration, ownership and technical excellence." },
+    { "title": "Innovate Beyond Limits", "desc": "Explore possibilities through technology and creativity." }
   ],
   "stackStream": {
     "row1": [
-      { "name": "TypeScript", "badge": "TS", "accent": "#3178c6" },
-      { "name": "JavaScript", "badge": "JS", "accent": "#eab308", "highlight": true },
-      { "name": "React", "badge": "RE", "accent": "#38bdf8" },
-      { "name": "Next.js", "badge": "NX", "accent": "#e2e8f0" },
-      { "name": "Node.js", "badge": "ND", "accent": "#22c55e" },
-      { "name": "Tailwind", "badge": "TW", "accent": "#06b6d4" }
+      { "name": "Java", "badge": "JV", "accent": "#FFB547", "highlight": true },
+      { "name": "Spring Boot", "badge": "SB", "accent": "#FFB547", "highlight": true },
+      { "name": "Python", "badge": "PY", "accent": "#00A3FF" },
+      { "name": "Django", "badge": "DJ", "accent": "#00A3FF" },
+      { "name": "FastAPI", "badge": "FA", "accent": "#00A3FF" },
+      { "name": "JavaScript", "badge": "JS", "accent": "#FFB547" },
+      { "name": "TypeScript", "badge": "TS", "accent": "#00A3FF" },
+      { "name": "React.js", "badge": "RE", "accent": "#00A3FF", "highlight": true },
+      { "name": "Flutter", "badge": "FL", "accent": "#00A3FF" },
+      { "name": "Node.js", "badge": "ND", "accent": "#00A3FF" },
+      { "name": "C / C++", "badge": "C+", "accent": "#8993A4" },
+      { "name": "PHP", "badge": "PH", "accent": "#8993A4" },
+      { "name": "Bootstrap 5", "badge": "B5", "accent": "#00A3FF" }
     ],
     "row2": [
-      { "name": "Python", "badge": "PY", "accent": "#3b82f6" },
-      { "name": "PostgreSQL", "badge": "PG", "accent": "#60a5fa" },
-      { "name": "MySQL", "badge": "MY", "accent": "#38bdf8" },
-      { "name": "MongoDB", "badge": "MG", "accent": "#10b981" },
-      { "name": "AWS", "badge": "AWS", "accent": "#f97316", "highlight": true },
-      { "name": "Docker", "badge": "DK", "accent": "#0ea5e9" }
+      { "name": "MySQL", "badge": "MY", "accent": "#00A3FF" },
+      { "name": "MongoDB", "badge": "MG", "accent": "#00A3FF" },
+      { "name": "Oracle DB", "badge": "OR", "accent": "#FFB547" },
+      { "name": "AWS", "badge": "AWS", "accent": "#FFB547", "highlight": true },
+      { "name": "GCP", "badge": "GCP", "accent": "#00A3FF" },
+      { "name": "Firebase", "badge": "FB", "accent": "#FFB547" },
+      { "name": "Linux", "badge": "LX", "accent": "#8993A4" },
+      { "name": "CI/CD", "badge": "CI", "accent": "#00A3FF" },
+      { "name": "n8n Automation", "badge": "n8n", "accent": "#FFB547", "highlight": true },
+      { "name": "RAG / AI", "badge": "AI", "accent": "#00A3FF", "highlight": true },
+      { "name": "OpenAI", "badge": "GPT", "accent": "#00A3FF" },
+      { "name": "Pinecone", "badge": "PC", "accent": "#00A3FF" },
+      { "name": "Figma", "badge": "FG", "accent": "#FFB547" },
+      { "name": "Photoshop", "badge": "PS", "accent": "#00A3FF" }
     ]
   },
   "footerLinks": [
     { "label": "GitHub @Jram-Offi", "url": "https://github.com/Jram-Offi" },
-    { "label": "Portfolio", "url": "https://github.com/Jram-Offi" }
+    { "label": "Jram Groups", "url": "https://www.jramgroups.com/" },
+    { "label": "LinkedIn", "url": "https://www.linkedin.com/in/jram-offi" },
+    { "label": "Instagram @jram_offi", "url": "https://instagram.com/jram_offi" },
+    { "label": "Email", "url": "mailto:jayaramofficial1@gmail.com" }
   ]
 }
