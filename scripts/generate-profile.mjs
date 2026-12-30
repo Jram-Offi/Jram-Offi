@@ -448,16 +448,42 @@ function buildVisualMapAnimation(cx, cy, vmY, vmH, leftX, leftW, primary, second
 }
 
 /**
- * Generates Continuous Laser Scanner animation over normal HD avatar.jpg in PROFILE.IMG.
+ * Generates a professional 3-pass biometric reveal & auto-hiding laser scanner for PROFILE.IMG.
  */
-function buildPortraitScannerCss(boxY, boxH) {
+function buildPortraitScannerCss(boxX, boxY, boxW, boxH) {
+  const cx = +(boxX + boxW / 2).toFixed(1);
+  const cy = +(boxY + boxH / 2).toFixed(1);
+  const startY = boxY - 11; // Laser line aligns exact with top edge boxY
+  const endY = boxY + boxH - 11;
+  const endLockY = boxY + boxH - 78;
+
   return `
-      @keyframes scanBeam {
-        0% { transform: translateY(${boxY + 4}px); }
-        50% { transform: translateY(${boxY + boxH - 72}px); }
-        100% { transform: translateY(${boxY + 4}px); }
+      @keyframes revealCurtain {
+        0%, 3% { transform: translateY(0px); opacity: 1; }
+        32% { transform: translateY(${boxH}px); opacity: 1; }
+        35%, 100% { transform: translateY(${boxH}px); opacity: 0; }
       }
-      .scan-bar { animation: scanBeam 3.6s ease-in-out infinite; }
+      @keyframes portraitFocus {
+        0% { transform: scale(1.045); opacity: 0.72; }
+        34%, 100% { transform: scale(1); opacity: 1; }
+      }
+      @keyframes scanThreePass {
+        0% { transform: translateY(${startY}px); opacity: 0; }
+        3% { transform: translateY(${startY}px); opacity: 1; }
+        32% { transform: translateY(${endY}px); opacity: 1; }
+        58% { transform: translateY(${startY}px); opacity: 1; }
+        84% { transform: translateY(${endLockY}px); opacity: 1; }
+        100% { transform: translateY(${endLockY + 26}px); opacity: 0; }
+      }
+      @keyframes reticleGuide {
+        0%, 4% { opacity: 0; }
+        12%, 78% { opacity: 0.75; }
+        100% { opacity: 0; }
+      }
+      .reveal-curtain { animation: revealCurtain 7.2s cubic-bezier(0.4, 0, 0.2, 1) 1 forwards; }
+      .portrait-focus { transform-origin: ${cx}px ${cy}px; animation: portraitFocus 7.2s cubic-bezier(0.22, 1, 0.36, 1) 1 forwards; }
+      .scan-bar { animation: scanThreePass 7.2s ease-in-out 1 forwards; }
+      .reticle-guide { animation: reticleGuide 7.2s ease-in-out 1 forwards; }
   `;
 }
 
@@ -642,9 +668,9 @@ function generateSvg(config) {
     theme.muted
   );
 
-  // [01] PROFILE.IMG normal HD avatar + continuous scanner
+  // [01] PROFILE.IMG professional 3-pass reveal + auto-hide scanner
   const avatarDataUri = resolveAvatarDataUri(config.avatarPath);
-  const profileScannerCss = buildPortraitScannerCss(pBoxY, pBoxH);
+  const profileScannerCss = buildPortraitScannerCss(pBoxX, pBoxY, pBoxW, pBoxH);
 
   // Row 2: [05] ABOUT.ME & [06] PRINCIPLES
   const row2Y = Math.max(row1Bottom, vmY + vmH) + 16;
@@ -714,6 +740,11 @@ function generateSvg(config) {
       <stop offset="45%" stop-color="${theme.primary}" stop-opacity="0.45" />
       <stop offset="85%" stop-color="${theme.secondary}" stop-opacity="0.95" />
       <stop offset="100%" stop-color="${theme.primary}" stop-opacity="0" />
+    </linearGradient>
+
+    <linearGradient id="curtainTopGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="${theme.primary}" stop-opacity="0.32" />
+      <stop offset="100%" stop-color="#060A14" stop-opacity="0" />
     </linearGradient>
 
     <linearGradient id="scrimGrad" x1="0%" y1="0%" x2="0%" y2="100%">
@@ -810,14 +841,26 @@ function generateSvg(config) {
   <path d="${chamferPath(navX + navW - 118, navY + 9, 104, 24, 6)}" fill="${theme.secondary}" fill-opacity="0.14" stroke="${theme.secondary}" stroke-opacity="0.65" stroke-width="0.9" />
   <text x="${navX + navW - 66}" y="${navY + 24.5}" text-anchor="middle" fill="${theme.secondary}" font-family="${FONT_MONO}" font-size="10.5" font-weight="700">${escapeXml(config.locationTag)}</text>
 
-  <!-- [01] PROFILE.IMG — HD Portrait + Continuous Scanner -->
+  <!-- [01] PROFILE.IMG — Professional 3-Pass Biometric Scan Reveal -->
   <path d="${chamferPath(leftX, row1Y, leftW, pCardH, 14)}" fill="${theme.cardBgAlt}" stroke="url(#cardEdge)" stroke-width="1.1" />
   <g clip-path="url(#portraitClip)">
     <rect x="${pBoxX}" y="${pBoxY}" width="${pBoxW}" height="${pBoxH}" fill="#060A14" />
     <rect x="${pBoxX}" y="${pBoxY}" width="${pBoxW}" height="${pBoxH}" fill="url(#pixelGrid)" />
-    <!-- Normal crisp HD portrait -->
-    ${avatarDataUri ? `<image href="${avatarDataUri}" x="${pBoxX}" y="${pBoxY}" width="${pBoxW}" height="${pBoxH}" preserveAspectRatio="xMidYMin slice" />` : ""}
-    <!-- Always-on continuous laser scanning line -->
+    <!-- Crisp HD portrait with subtle optical settle -->
+    ${avatarDataUri ? `<image href="${avatarDataUri}" x="${pBoxX}" y="${pBoxY}" width="${pBoxW}" height="${pBoxH}" preserveAspectRatio="xMidYMin slice" class="portrait-focus" />` : ""}
+    <!-- Sliding reveal curtain synchronized with Scan Pass 1 -->
+    <g class="reveal-curtain">
+      <rect x="${pBoxX}" y="${pBoxY}" width="${pBoxW}" height="${pBoxH}" fill="#060A14" />
+      <rect x="${pBoxX}" y="${pBoxY}" width="${pBoxW}" height="${pBoxH}" fill="url(#pixelGrid)" />
+      <rect x="${pBoxX}" y="${pBoxY}" width="${pBoxW}" height="28" fill="url(#curtainTopGrad)" />
+    </g>
+    <!-- Subtle calibration reticle active only during 3 scan passes -->
+    <g class="reticle-guide" stroke="${theme.primary}" stroke-opacity="0.45" stroke-width="1">
+      <line x1="${pBoxX + 18}" y1="${pBoxY + pBoxH / 2}" x2="${pBoxX + 34}" y2="${pBoxY + pBoxH / 2}" />
+      <line x1="${pBoxX + pBoxW - 34}" y1="${pBoxY + pBoxH / 2}" x2="${pBoxX + pBoxW - 18}" y2="${pBoxY + pBoxH / 2}" />
+      <circle cx="${pBoxX + pBoxW * 0.43}" cy="${pBoxY + pBoxH * 0.27}" r="42" fill="none" stroke-dasharray="4 6" />
+    </g>
+    <!-- 3-pass scanner beam that fades smoothly out after Pass 3 -->
     <g class="scan-bar">
       <rect x="${pBoxX}" y="0" width="${pBoxW}" height="22" fill="url(#scanGrad)" />
       <line x1="${pBoxX}" y1="11" x2="${pBoxX + pBoxW}" y2="11" stroke="${theme.primary}" stroke-width="1.8" stroke-opacity="0.95" />
